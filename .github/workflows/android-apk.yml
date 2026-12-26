@@ -53,6 +53,11 @@ jobs:
           sdkmanager "platforms;android-37" "build-tools;37.0.3" > "$RUNNER_TEMP/diag/install.txt" 2>&1
           echo "install exit=$?" >> "$RUNNER_TEMP/diag/install.txt"
           ls "$ANDROID_HOME" "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" >> "$RUNNER_TEMP/diag/install.txt" 2>&1 || true
+          # вывод в аннотацию проверки (её видно через API): хвост установки и нужные строки списка
+          tail -30 "$RUNNER_TEMP/diag/install.txt" | sed ':a;N;$!ba;s/\n/%0A/g' > "$RUNNER_TEMP/diag/note.txt"
+          echo "::notice title=SDK install::$(cat "$RUNNER_TEMP/diag/note.txt")"
+          grep -E "platforms;android-3[5-7]|build-tools;3[5-7]" "$RUNNER_TEMP/diag/list.txt" | head -8 | sed ':a;N;$!ba;s/\n/%0A/g' > "$RUNNER_TEMP/diag/list-note.txt" || true
+          echo "::notice title=SDK list::$(cat "$RUNNER_TEMP/diag/list-note.txt")"
 
       - name: Загрузить диагностику
         if: always()
