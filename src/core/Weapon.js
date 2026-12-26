@@ -11,9 +11,10 @@ export class Weapon {
     this.hud = hud;
     this.textures = textures;
     this.raycaster = new THREE.Raycaster();
+    this.raycaster.camera = camera; // нужно для попаданий по спрайтам
     this.cooldown = 0;
     this.recoil = 0;
-    this.currentKey = null;
+    this.sound = null; // назначает Game
     this._buildViewModel();
     this.setWeapon(econ.currentWeapon);
   }
@@ -29,7 +30,6 @@ export class Weapon {
   }
 
   setWeapon(key) {
-    this.currentKey = key;
     const w = WEAPONS[key];
     const tex = this.textures[key];
     const aspect = tex.image.width / tex.image.height;
@@ -50,6 +50,7 @@ export class Weapon {
     this.econ.save();
     this.cooldown = w.fireRate;
     this.recoil = 0.12;
+    this.sound?.shot(this.econ.currentWeapon);
 
     const dir = new THREE.Vector3();
     this.camera.getWorldDirection(dir);
@@ -66,8 +67,9 @@ export class Weapon {
       this.raycaster.set(this.camera.position, d);
       this.raycaster.far = w.range;
       const hits = this.raycaster.intersectObjects(meshes, false);
-      if (hits.length) { this.manager.damageAt(hits[0].object, w.damage); hit = true; }
+      if (hits.length) { hit = this.manager.damageAt(hits[0].object, w.damage) || hit; }
     }
+    if (hit) this.hud.hitMarker();
     return true;
   }
 

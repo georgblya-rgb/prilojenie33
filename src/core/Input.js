@@ -3,7 +3,7 @@ export class Input {
   constructor() {
     this.down = new Set();
     this.pressed = new Set(); // нажато именно в этом кадре
-    this.fire = false;        // ЛКМ в этом кадре
+    this.mouseHeld = false;   // ЛКМ зажата (для автоогня)
 
     window.addEventListener('keydown', (e) => {
       if (['Tab', 'Space'].includes(e.code)) e.preventDefault();
@@ -11,12 +11,13 @@ export class Input {
       this.down.add(e.code);
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
-    window.addEventListener('mousedown', (e) => { if (e.button === 0) this.fire = true; });
-    window.addEventListener('blur', () => this.down.clear());
+    window.addEventListener('mousedown', (e) => { if (e.button === 0) this.mouseHeld = true; });
+    window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseHeld = false; });
+    window.addEventListener('blur', () => { this.down.clear(); this.mouseHeld = false; });
     window.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   isDown(code) { return this.down.has(code); }
   wasPressed(code) { return this.pressed.has(code); }
-  endFrame() { this.pressed.clear(); this.fire = false; }
+  endFrame() { this.pressed.clear(); }
 }

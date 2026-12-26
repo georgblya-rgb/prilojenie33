@@ -8,6 +8,7 @@ export class World {
     this.scene = scene;
     this.textures = textures;
     this.shopPos = new THREE.Vector3(SHOP_POS.x, 0, SHOP_POS.z);
+    this.obstacles = []; // круги {x, z, r} — стволы деревьев и избушка
     this._build();
   }
 
@@ -43,6 +44,7 @@ export class World {
       } while (Math.hypot(x, z) < 18 || Math.hypot(x - this.shopPos.x, z - this.shopPos.z) < 14);
       sp.position.set(x, sc * 0.46, z);
       s.add(sp);
+      this.obstacles.push({ x, z, r: 0.7 });
     }
 
     // Магазин-избушка
@@ -53,6 +55,7 @@ export class World {
     cabin.scale.set(cabinH * ca, cabinH, 1);
     cabin.position.set(this.shopPos.x, cabinH * 0.5, this.shopPos.z);
     s.add(cabin);
+    this.obstacles.push({ x: this.shopPos.x, z: this.shopPos.z, r: 2.6 });
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(3, 3.8, 40),
@@ -81,5 +84,20 @@ export class World {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
     sp.scale.set(8, 2, 1);
     return sp;
+  }
+
+  // Выталкивает точку (игрок/машина) из препятствий. Модифицирует pos.x/pos.z.
+  collideCircle(pos, radius) {
+    for (const o of this.obstacles) {
+      const dx = pos.x - o.x, dz = pos.z - o.z;
+      const min = o.r + radius;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < min * min && d2 > 1e-6) {
+        const d = Math.sqrt(d2);
+        const k = (min - d) / d;
+        pos.x += dx * k;
+        pos.z += dz * k;
+      }
+    }
   }
 }

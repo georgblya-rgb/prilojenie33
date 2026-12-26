@@ -12,6 +12,7 @@ export class AnimalManager {
     this.econ = econ;
     this.hud = hud;
     this.list = [];
+    this.sound = null; // назначает Game
   }
 
   spawnInitial() {
@@ -37,9 +38,11 @@ export class AnimalManager {
 
   damageAt(sprite, dmg) {
     const a = sprite.userData.animal;
-    if (!a || a.dead) return;
+    if (!a || a.dead) return false;
     a.health -= dmg;
     if (a.health <= 0) this.kill(a);
+    else this.sound?.hit();
+    return true;
   }
 
   kill(a) {
@@ -49,6 +52,7 @@ export class AnimalManager {
     if (i >= 0) this.list.splice(i, 1);
     this.econ.carcasses[a.type] = (this.econ.carcasses[a.type] || 0) + 1;
     this.econ.save();
+    this.sound?.kill();
     this.hud.toast(`Добыто: ${a.def.name}`);
     this.spawn(); // поддерживаем численность
   }

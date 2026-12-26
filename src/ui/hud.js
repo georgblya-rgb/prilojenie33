@@ -8,6 +8,7 @@ export class Hud {
     this.root.id = 'hud';
     this.root.innerHTML = `
       <div id="crosshair"></div>
+      <div id="vignette"></div>
       <div class="hud-topleft">
         <div class="hud-pill">❤ <div class="bar"><i id="hp"></i></div></div>
         <div class="hud-pill">💰 <span class="money" id="money">0</span> $</div>
@@ -19,6 +20,13 @@ export class Hud {
       <canvas id="minimap" width="160" height="160"></canvas>
       <div id="hint"></div>
       <div id="toast"></div>
+      <div id="lockhint" class="lockhint hidden">Кликните по экрану, чтобы продолжить</div>
+      <div id="helpbox" class="helpbox hidden">
+        <b>Управление</b><br>
+        WASD — ходьба, Shift — бег, мышь — обзор<br>
+        ЛКМ (зажать) — стрельба, 1/2/3 — оружие<br>
+        B — магазин, F — машина, H — эта справка, Esc — пауза
+      </div>
     `;
     document.body.appendChild(this.root);
     this.el = {
@@ -30,9 +38,25 @@ export class Hud {
       hint: this.root.querySelector('#hint'),
       toast: this.root.querySelector('#toast'),
     };
+    this.lockhint = this.root.querySelector('#lockhint');
+    this.vig = this.root.querySelector('#vignette');
+    this.crosshair = this.root.querySelector('#crosshair');
+    this.helpbox = this.root.querySelector('#helpbox');
     this.mini = this.root.querySelector('#minimap');
     this.mctx = this.mini.getContext('2d');
   }
+
+  // Хитмаркер: короткая вспышка прицела при попадании.
+  hitMarker() {
+    this.crosshair.classList.remove('hit'); void this.crosshair.offsetWidth;
+    this.crosshair.classList.add('hit');
+  }
+
+  // Красная рамка при уроне (включается на время удара).
+  vignette(on) { this.vig.classList.toggle('on', on); }
+
+  setLockHint(show) { this.lockhint.classList.toggle('hidden', !show); }
+  toggleHelp() { this.helpbox.classList.toggle('hidden'); }
 
   toast(msg) {
     const t = document.createElement('div');
@@ -57,6 +81,7 @@ export class Hud {
     if (hint) { this.el.hint.textContent = hint; this.el.hint.classList.add('show'); }
     else this.el.hint.classList.remove('show');
 
+    this.setLockHint(game.state === 'playing' && !p.isLocked);
     this._minimap(game);
   }
 

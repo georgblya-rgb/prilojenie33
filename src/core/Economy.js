@@ -47,6 +47,14 @@ export class Economy {
     }));
   }
 
+  // Продать все тушки одного вида; возвращает сумму.
+  sellCarcasses(k) {
+    const n = this.carcasses[k] || 0;
+    const total = n * ANIMALS[k].value;
+    if (total > 0) { this.carcasses[k] = 0; this.addMoney(total); }
+    return total;
+  }
+
   sellAllCarcasses() {
     let total = 0;
     for (const k in this.carcasses) {

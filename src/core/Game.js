@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PLAYER } from '../data/config.js';
 import { Input } from './Input.js';
+import { Sound } from './Sound.js';
 import { Economy } from './Economy.js';
 import { World } from './World.js';
 import { Player } from './Player.js';
@@ -12,7 +13,10 @@ import { ShopUI } from '../ui/shopUI.js';
 import { Menus } from '../ui/menus.js';
 
 const SAVE_KEY = 'hunt3d_save_v1';
+const WEAPON_ORDER = ['rifle', 'shotgun', 'sniper'];
 
+// Главный оркестратор: создаёт все системы, ведёт состояние и игровой цикл.
+// Состояния: menu → playing ⇄ paused / shop.
 export class Game {
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -27,16 +31,20 @@ export class Game {
     this.state = 'menu';
     this.input = new Input();
     this.econ = new Economy();
+    this.sound = new Sound();
     this.loader = new THREE.TextureLoader();
     this.textures = {};
 
     addEventListener('resize', () => this._resize());
-    document.addEventListener('pointerlockchange', () => this._onLockChange());
     this.renderer.domElement.addEventListener('click', () => {
-      if (this.state === 'playing' && document.pointerLockElement !== this.renderer.domElement) this.player.lock();
+      if (this.state === 'playing' && !this.player.isLocked) this.player.lock();
     });
 
-    this._init();
+    this._init().catch((e) => {
+      console.error(e);
+      document.getElementById('app').insertAdjacentHTML('beforeend',
+        '<div class="fatal">Не удалось загрузить картинки игры. Проверьте, что папка public/assets на месте.</div>');
+    });
   }
 
   async _init() {
@@ -45,9 +53,12 @@ export class Game {
 
     this.world = new World(this.scene, this.textures);
     this.player = new Player(this.camera, this.renderer.domElement, this.world);
+    this.player.onLockChange = (locked) => this._onLockChange(locked);
     this.hud = new Hud(this);
     this.animals = new AnimalManager(this.scene, this.textures, this.world, this.econ, this.hud);
     this.weapon = new Weapon(this.camera, this.scene, this.animals, this.econ, this.hud, this.textures);
+    this.weapon.sound = this.sound;
+    this.animals.sound = this.sound;
     this.car = new Car(this.scene, this.textures, this.econ, this.player);
     this.shopUI = new ShopUI(this);
     this.menus = new Menus(this);
@@ -67,7 +78,7 @@ export class Game {
     }))).then((arr) => { arr.forEach(([k, t]) => { this.textures[k] = t; }); });
   }
 
-  // --- управление состояниями ---
+  // --- переходы между состояниями ---
   startGame() { this.menus.hideStart(); this.state = 'playing'; this.player.lock(); }
   resume() { this.menus.hidePause(); this.state = 'playing'; this.player.lock(); }
   openShop() {
@@ -76,33 +87,42 @@ export class Game {
     this.player.unlock();
     this.shopUI.open();
   }
-  closeShop() { this.shopUI.close(); this.state = 'playing'; this.player.lock(); }
+  closeShop() {
+    this.shopUI.close();
+    this.state = 'playing';
+    this.player.lock(); // может быть отклонён браузером — тогда подсказка «кликните»
+  }
   resetSave() { localStorage.removeItem(SAVE_KEY); location.reload(); }
 
-  _onLockChange() {
-    const locked = document.pointerLockElement === this.renderer.domElement;
+  _onLockChange(locked) {
     if (!locked && this.state === 'playing') { this.state = 'paused'; this.menus.showPause(); }
+    this.hud.setLockHint(this.state === 'playing' && !locked);
   }
 
   _toggleCar() {
     if (this.car.driving) {
       this.car.exit();
-      this.player.controls.isLocked = true;
       this.weapon.viewModel.visible = true;
     } else if (this.econ.hasCar && this.player.position.distanceTo(this.car.group.position) < 5) {
       this.car.enter();
-      this.player.controls.isLocked = false; // не крутить камеру мышью, но курсор скрыт
       this.weapon.viewModel.visible = false;
     }
   }
 
   _switchWeapon() {
-    const order = ['rifle', 'shotgun', 'sniper'];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < WEAPON_ORDER.length; i++) {
       if (this.input.wasPressed('Digit' + (i + 1))) {
-        const k = order[i];
+        const k = WEAPON_ORDER[i];
         if (this.econ.ownedWeapons.includes(k)) { this.econ.currentWeapon = k; this.econ.save(); this.weapon.setWeapon(k); }
       }
+    }
+  }
+
+  // звук боли не чаще раза в 0.6 с, пока игрок в зоне атаки
+  _hurtSound(dt) {
+    this._hurtCd = Math.max(0, (this._hurtCd || 0) - dt);
+    if (this.player.lastDamage > performance.now() / 1000 - 0.05 && this._hurtCd === 0) {
+      this.sound.hurt(); this._hurtCd = 0.6;
     }
   }
 
@@ -117,20 +137,22 @@ export class Game {
     const dt = Math.min(this.clock.getDelta(), 0.05);
 
     if (this.state === 'shop') {
-      if (this.input.wasPressed('KeyB') || this.input.wasPressed('Tab')) this.closeShop();
+      if (this.input.wasPressed('KeyB') || this.input.wasPressed('Tab') || this.input.wasPressed('Escape')) this.closeShop();
     } else if (this.state === 'playing') {
       this._switchWeapon();
       if (this.car.driving) this.car.update(dt, this.input, this.world);
       else this.player.update(dt, this.input, this.world);
-      this.animals.update(dt, this.player.position, this.player, this);
+      this.animals.update(dt, this.player.position, this.player);
+      this._hurtSound(dt);
       this.weapon.update(dt);
 
-      if (this.input.fire && document.pointerLockElement === this.renderer.domElement && !this.car.driving) {
-        this.weapon.tryFire();
-      }
+      // автоогонь: пока ЛКМ зажата и курсор захвачен, и не в машине
+      if (this.input.mouseHeld && this.player.isLocked && !this.car.driving) this.weapon.tryFire();
       if (this.input.wasPressed('KeyB') || this.input.wasPressed('Tab')) this.openShop();
       if (this.input.wasPressed('KeyF')) this._toggleCar();
+      if (this.input.wasPressed('KeyH')) this.hud.toggleHelp();
 
+      this.hud.vignette(performance.now() / 1000 - this.player.lastDamage < 0.35);
       if (this.player.health <= 0) {
         this.player.health = PLAYER.maxHealth;
         this.player.camera.position.set(PLAYER.spawn.x, PLAYER.eye, PLAYER.spawn.z);

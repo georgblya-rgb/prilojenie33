@@ -48,7 +48,7 @@ export class ShopUI {
       html += '<div class="grid">';
       for (const c of list) {
         if (c.count === 0) continue;
-        html += `<div class="card"><div class="cname">${c.name}</div><div class="cdesc">${c.count} шт.</div><div class="row"><span class="cprice">${c.value}$ /шт</span></div></div>`;
+        html += `<div class="card"><div class="cname">${c.name}</div><div class="cdesc">${c.count} шт. × ${c.value}$</div><button class="btn sell-one" data-k="${c.key}" style="width:100%">Продать (+${c.count * c.value}$)</button></div>`;
       }
       html += '</div>';
       html += `<div class="flex" style="margin-top:12px"><button class="btn" id="sellAll">Продать всё (+${totalVal}$)</button></div>`;
@@ -113,6 +113,7 @@ export class ShopUI {
 
     const sb = this.body.querySelector('#sellAll');
     if (sb) sb.onclick = () => this.sellAll();
+    this.body.querySelectorAll('.sell-one').forEach((b) => { b.onclick = () => this.sellOne(b.dataset.k); });
   }
 
   selectWeapon(k) {
@@ -128,6 +129,7 @@ export class ShopUI {
       this.econ.ownedWeapons.push(k);
       this.econ.currentWeapon = k; this.econ.save();
       this.game.weapon.setWeapon(k);
+      this.game.sound.buy();
       this.game.hud.toast('Куплено: ' + w.name);
       this.render();
     }
@@ -150,8 +152,13 @@ export class ShopUI {
     }
   }
 
+  sellOne(k) {
+    const t = this.econ.sellCarcasses(k);
+    if (t > 0) { this.game.sound.sell(); this.game.hud.toast('Продано на ' + t + '$'); this.render(); }
+  }
+
   sellAll() {
     const t = this.econ.sellAllCarcasses();
-    if (t > 0) { this.game.hud.toast('Продано на ' + t + '$'); this.render(); }
+    if (t > 0) { this.game.sound.sell(); this.game.hud.toast('Продано на ' + t + '$'); this.render(); }
   }
 }

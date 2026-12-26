@@ -42,8 +42,6 @@ export class Car {
     const hl2 = new THREE.Mesh(hlGeo, hlMat); hl2.position.set(0.6, 0.9, 2.15); this.group.add(hl2);
   }
 
-  setOwned(v) { this.econ.hasCar = v; this.group.visible = v; this.econ.save(); }
-
   parkNear(pos) {
     this.group.position.set(pos.x, 0, pos.z + 4);
     this.group.rotation.y = 0;
@@ -53,6 +51,7 @@ export class Car {
   }
 
   enter() {
+    this.player.frozen = true;
     const p = this.player.position;
     this.group.position.set(p.x, 0, p.z + 4);
     const d = new THREE.Vector3();
@@ -67,6 +66,11 @@ export class Car {
     this.driving = false;
     const p = this.group.position;
     this.player.camera.position.set(p.x, PLAYER.eye, p.z + 5);
+    // камера смотрит в ту же сторону, куда смотрела машина
+    this.player.yaw = this.heading + Math.PI;
+    this.player.pitch = 0;
+    this.player.applyRot();
+    this.player.frozen = false;
   }
 
   update(dt, input, world) {
@@ -86,6 +90,7 @@ export class Car {
     const h = world.half - 3;
     this.group.position.x = clamp(this.group.position.x, -h, h);
     this.group.position.z = clamp(this.group.position.z, -h, h);
+    this.world.collideCircle(this.group.position, 1.4);
     this.group.rotation.y = this.heading;
 
     const cam = this.player.camera;
