@@ -103,7 +103,12 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          set +e
+          ./gradlew --no-daemon assembleDebug > "$RUNNER_TEMP/gradle.log" 2>&1
+          code=$?
+          # при ошибке — хвост лога в аннотацию (чтобы видеть причину без скачивания логов)
+          python3 -c 'import sys; lines = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines(); print("::error title=Gradle (хвост лога)::" + "%0A".join(lines[-45:]))' "$RUNNER_TEMP/gradle.log"
+          exit $code
 
       - name: Загрузить APK в Artifacts
         uses: actions/upload-artifact@v7.0.2
