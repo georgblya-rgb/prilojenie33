@@ -330,6 +330,28 @@ try {
     await page.close();
   }
 
+  // ---------- Android-мост: сворачивание и качество графики ----------
+  {
+    const { page, errors } = await openPage(browser, null);
+    await page.click('#playBtn'); await sleep(300);
+    const bg = await page.evaluate(() => {
+      const g = window.game; g.econ.money = 1234; g.onBackground();
+      return { state: g.state, saved: JSON.parse(localStorage.getItem('hunt3d_save_v1') || '{}').money };
+    });
+    check('Сворачивание: игра на паузе и прогресс сохранён', bg.state === 'paused' && bg.saved === 1234, JSON.stringify(bg));
+    await page.evaluate(() => { window.game.resume(); });
+    const q = await page.evaluate(() => {
+      const g = window.game; const a = g.quality.mode; const l1 = g.quality.cycle(); const m2 = g.quality.mode;
+      return { a, m2, l1, far: g.camera.far, pr: g.renderer.getPixelRatio() };
+    });
+    check('Качество: кнопка переключает режим и применяет дальность камеры', q.m2 !== q.a && q.far >= 300, JSON.stringify(q));
+    check('Android-мост: в браузере не активен (без ошибок)', errors.length === 0, errors.slice(0, 2).join(' | '));
+    // beforeunload при закрытии перезапишет сохранение — поэтому сбрасываем деньги до очистки
+    await page.evaluate(() => { window.game.econ.money = 0; window.game.econ.save(); });
+    await page.evaluate(() => localStorage.clear());
+    await page.close();
+  }
+
   // ---------- Повреждённое сохранение не ломает запуск ----------
   {
     const { page, errors } = await openPage(browser, null);

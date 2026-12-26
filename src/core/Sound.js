@@ -11,6 +11,11 @@ export class Sound {
     localStorage.setItem('hunt3d_sound', on ? 'on' : 'off');
   }
 
+  // приостановить звук (приложение свёрнуто); вернётся при следующем звуке
+  suspend() {
+    if (this.ctx && this.ctx.state === 'running') this.ctx.suspend();
+  }
+
   _ac() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;

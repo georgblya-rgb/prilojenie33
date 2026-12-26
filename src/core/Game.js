@@ -3,6 +3,7 @@ import { PLAYER, PLOTS } from '../data/config.js';
 import { Workshop } from './Workshop.js';
 import { ForageManager } from './Forage.js';
 import { Workforce, simulateOffline } from './Workforce.js';
+import { Quality } from './Quality.js';
 import { Input } from './Input.js';
 import { Sound } from './Sound.js';
 import { TouchUI, isTouchDevice } from './Touch.js';
@@ -27,14 +28,14 @@ export class Game {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.touchMode = isTouchDevice();
     if (this.touchMode) document.body.classList.add('touch');
-    // на телефоне пиксели дороже: ограничиваем плотность, чтобы не тормозило
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.touchMode ? 1.5 : 2));
     this.renderer.setSize(innerWidth, innerHeight);
     document.getElementById('app').appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 1000);
     this.clock = new THREE.Clock();
+    // плотность пикселей и дальность прорисовки — по настройке качества (см. Quality.js)
+    this.quality = new Quality(this);
 
     this.state = 'menu';
     this.input = new Input();
@@ -119,7 +120,19 @@ export class Game {
   pauseGame() {
     if (this.state !== 'playing') return;
     this.state = 'paused';
+    this.econ.save();
     this.menus.showPause();
+  }
+  // приложение свёрнуто (Android): закрываем окна, ставим паузу, глушим звук, сохраняем прогресс
+  onBackground() {
+    if (this.state === 'shop') this.closeShop();
+    else if (this.state === 'village') this.closeVillage();
+    this.pauseGame();
+    this.sound.suspend();
+    this.econ.save();
+  }
+  cycleQuality() {
+    this.menus.refreshQuality(this.quality.cycle());
   }
   resume() {
     this.menus.hidePause(); this.state = 'playing'; this.player.lock();
@@ -207,6 +220,7 @@ export class Game {
   _animate() {
     requestAnimationFrame(() => this._animate());
     const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.quality.tick();
 
     if (this.state === 'shop') {
       if (this.input.wasPressed('KeyB') || this.input.wasPressed('Tab') || this.input.wasPressed('Escape')) this.closeShop();

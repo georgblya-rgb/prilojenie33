@@ -112,3 +112,14 @@ export const WORKERS = {
   seller:  { name: 'Продавец', hire: 400, wage: 70, interval: 30, desc: 'каждые 30 сек продаёт готовые товары по цене магазина' },
 };
 export const PROCESSED = ['sausage', 'smoked', 'dried', 'honey'];
+
+// ===== Качество графики (Android/телефон: цель — стабильные 60 FPS) =====
+// pixelRatio — плотность пикселей (главный расход на телефоне),
+// farPlane — дальность прорисовки камеры (не меньше WORLD.fogFar, иначе видно обрыв).
+export const QUALITY = {
+  low:    { label: 'Низкое',  pixelRatio: 1,   farPlane: 320 },
+  medium: { label: 'Среднее', pixelRatio: 1.5, farPlane: 360 },
+  high:   { label: 'Высокое', pixelRatio: 2,   farPlane: 1000 },
+};
+export const QUALITY_AUTO_FPS = 50;      // ниже этого FPS в авто-режиме качество снижается
+export const QUALITY_AUTO_SECONDS = 3;   // сколько секунд подряд FPS должен быть ниже

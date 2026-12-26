@@ -1,2 +1,17 @@
 node_modules/
 dist/
+
+# Android / Capacitor: ключи подписи никогда не коммитим (они только в GitHub Secrets)
+*.jks
+*.keystore
+*.p12
+keystore.properties
+android/local.properties
+android/app/build/
+android/build/
+android/.gradle/
+android/.idea/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/

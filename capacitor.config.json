@@ -1,0 +1,13 @@
+{
+  "appId": "ru.hunt3d.village",
+  "appName": "Охота 3D",
+  "webDir": "dist",
+  "backgroundColor": "#0e1411",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -11,6 +11,7 @@ export class Menus {
         <div class="subtitle">Броди по лесу, стреляй в зверей, продавай добычу и улучшай снаряжение</div>
         <button class="btn" id="playBtn" style="font-size:20px;padding:14px 40px">Играть</button>
         <div style="margin-top:12px"><button class="btn ghost sound-btn">Звук: вкл</button></div>
+        <div style="margin-top:12px"><button class="btn ghost quality-btn">Качество: …</button></div>
         <div class="controls-help">
           ${game.touchMode
             ? 'Слева внизу — джойстик, свайп по экрану — обзор, «Огонь» — стрельба, «Магазин» — покупки'
@@ -30,17 +31,35 @@ export class Menus {
         <div class="subtitle">Игра приостановлена</div>
         <button class="btn" id="resumeBtn" style="font-size:18px;padding:12px 36px">Продолжить</button>
         <div style="margin-top:12px"><button class="btn ghost sound-btn">Звук: вкл</button></div>
+        <div style="margin-top:12px"><button class="btn ghost quality-btn">Качество: …</button></div>
+        <div class="subtitle" id="fpsLabel" style="margin:10px 0 0"></div>
       </div>`;
     document.body.appendChild(this.pause);
     this.pause.querySelector('#resumeBtn').onclick = () => this.game.resume();
     this.soundBtns = [...document.querySelectorAll('.sound-btn')];
     this.soundBtns.forEach((b) => { b.onclick = () => this.game.toggleSound(); });
     this.refreshSound();
+    this.qualityBtns = [...document.querySelectorAll('.quality-btn')];
+    this.qualityBtns.forEach((b) => { b.onclick = () => this.game.cycleQuality(); });
+    this.fpsLabel = this.pause.querySelector('#fpsLabel');
+    this.refreshQuality();
+    // счётчик FPS в паузе — чтобы проверить 60 FPS на телефоне
+    setInterval(() => this._showFps(), 1000);
   }
 
   refreshSound() {
     const t = this.game.sound.enabled ? 'Звук: вкл' : 'Звук: выкл';
     this.soundBtns.forEach((b) => { b.textContent = t; });
+  }
+
+  refreshQuality(label) {
+    const t = `Качество: ${label ?? this.game.quality.label()}`;
+    this.qualityBtns.forEach((b) => { b.textContent = t; });
+  }
+
+  _showFps() {
+    if (!this.fpsLabel || this.pause.classList.contains('hidden')) return;
+    this.fpsLabel.textContent = `Кадров в секунду: ${this.game.quality.fps}`;
   }
 
   hideStart() { this.start.classList.add('hidden'); }

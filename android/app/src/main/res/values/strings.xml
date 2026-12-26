@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Охота 3D</string>
+    <string name="title_activity_main">Охота 3D</string>
+    <string name="package_name">ru.hunt3d.village</string>
+    <string name="custom_url_scheme">ru.hunt3d.village</string>
+</resources>

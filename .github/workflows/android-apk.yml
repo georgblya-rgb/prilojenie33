@@ -1,0 +1,88 @@
+# Сборка debug APK для Android (Capacitor).
+# Запуск: вручную (Actions → «Android APK» → Run workflow) или при push в main.
+# Результат: файл app-debug.apk в разделе Artifacts запуска.
+# Подпись: если заданы секреты ANDROID_KEYSTORE_* — APK подписан постоянным ключом
+# (обновления ставятся поверх, прогресс сохраняется). Иначе — отладочным ключом с предупреждением.
+# Как добавить секреты — см. BUILD_ANDROID.md.
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Получить код
+        uses: actions/checkout@v7.0.1
+
+      - name: Node.js 24 (нужен для Capacitor CLI 9)
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Java 21 (нужна для Android Gradle Plugin 9)
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Android SDK (платформа 37, build-tools)
+        uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: "platforms;android-37,build-tools;37.0.0"
+
+      - name: Установка зависимостей (без electron — для APK он не нужен)
+        run: npm ci --omit=optional
+
+      - name: Сборка игры (dist/) и копирование в Android-проект
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Ключ подписи из секретов (не сохраняется в репозиторий)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::Секрет ANDROID_KEYSTORE_BASE64 не задан — APK подписан отладочным ключом. Обновления поверх такого APK не ставятся. См. BUILD_ANDROID.md"
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Сборка debug APK
+        working-directory: android
+        env:
+          # номер сборки из CI: каждая новая сборка получает больший versionCode
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Загрузить APK в Artifacts
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: hunt3d-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
