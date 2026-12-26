@@ -99,3 +99,16 @@ export const FORAGE = {
 };
 export const FORAGE_COUNT = 30;
 export const FORAGE_PICK_RADIUS = 1.8;
+
+// ===== Рабочие и время (этап 3) =====
+// Игровой день = 5 минут реального времени. Зарплата выплачивается раз в день.
+export const DAY_SECONDS = 300;
+export const OFFLINE_MAX_SECONDS = 2 * 60 * 60; // при возврате учитываем не больше 2 часов
+
+// hire — разовая цена найма; wage — зарплата за день; interval — секунд между действиями.
+export const WORKERS = {
+  hunter:  { name: 'Охотник',  hire: 350, wage: 60, interval: 40, amount: 2, desc: 'каждые 40 сек приносит 2 мяса на склад' },
+  butcher: { name: 'Мясник',   hire: 500, wage: 90, desc: 'сам запускает выбранный рецепт на заводе, когда хватает ингредиентов' },
+  seller:  { name: 'Продавец', hire: 400, wage: 70, interval: 30, desc: 'каждые 30 сек продаёт готовые товары по цене магазина' },
+};
+export const PROCESSED = ['sausage', 'smoked', 'dried', 'honey'];

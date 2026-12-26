@@ -44,6 +44,21 @@ prilojenie33/
         └─ menus.js         # Стартовое меню и пауза (Esc), кнопка звука
 ```
 
+## Этапы 2–3: склад, завод, рабочие
+
+| Файл | Что внутри |
+|---|---|
+| `src/data/config.js` | `ITEMS` (цены продуктов), `MEAT_YIELD` (мясо с тушки), `WAREHOUSE`, `WORKSHOP`, `RECIPES`, `FORAGE`, `WORKERS` (найм, зарплата, интервалы), `DAY_SECONDS` (день = 5 мин), `OFFLINE_MAX_SECONDS` |
+| `src/core/Economy.js` | склад (`stock`, `add/take/sell`), `workers`, `autoRecipe`, `dayClock`, `savedAt`; сохранение `v: 3` с миграцией тушек в мясо |
+| `src/core/Workshop.js` | завод: `start(key)`, `update(dt)`, блокировка при полном складе |
+| `src/core/Forage.js` | лесная добыча: соль, ягоды, грибы, мёд |
+| `src/core/Workforce.js` | рабочие: охотник (мясо), мясник (запуск рецепта), продавец (продажа); зарплата раз в день; `simulateOffline` при возврате |
+| `src/ui/villageUI.js` | меню деревни: дома, склад, завод, рабочие, участки |
+| `src/ui/shopUI.js` | магазин: оружие, патроны, машина, продажа продуктов со склада |
+
+Поток: лес/охота → склад (`econ.add`) → завод (`Workshop`, рецепт) или продажа (`econ.sell`) → деньги → найм рабочих (места даёт дом) → зарплата раз в день (`Workforce._payWages`).
+Пока игра закрыта: при запуске `simulateOffline` доигрывает до 2 часов (`OFFLINE_MAX_SECONDS`), сохранение автоматическое каждые 10 с и при закрытии страницы.
+
 ## Поток данных
 ```
 main.js

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { PLAYER, PLOTS, ITEMS } from '../data/config.js';
+import { PLAYER, PLOTS } from '../data/config.js';
 import { Workshop } from './Workshop.js';
 import { ForageManager } from './Forage.js';
+import { Workforce, simulateOffline } from './Workforce.js';
 import { Input } from './Input.js';
 import { Sound } from './Sound.js';
 import { TouchUI, isTouchDevice } from './Touch.js';
@@ -79,6 +80,17 @@ export class Game {
     this.workshop = new Workshop(this.econ);
     this.forage = new ForageManager(this.scene, this.econ, this.world);
     this.forage.spawnInitial();
+    this.workforce = new Workforce(this.econ, this.workshop);
+    // сколько времени игры не было: рабочие и завод работали без нас
+    const away = (Date.now() - this.econ.savedAt) / 1000;
+    if (away > 5 && this.econ.hiredCount() + (this.econ.job ? 1 : 0) > 0) {
+      const off = simulateOffline(this.econ, this.workshop, this.workforce, away);
+      const mins = Math.round(off.seconds / 60);
+      this.hud.toast(`Пока вас не было (${mins} мин): мяса ${off.meat >= 0 ? '+' : ''}${off.meat}, денег ${off.money >= 0 ? '+' : ''}${off.money}$${off.unpaid ? ', зарплату не заплатили' : ''}`);
+    }
+    // автосохранение раз в 10 секунд и при закрытии страницы — чтобы «офлайн» считался точно
+    setInterval(() => this.econ.save(), 10000);
+    addEventListener('beforeunload', () => this.econ.save());
 
     this.animals.spawnInitial();
     this._animate();
@@ -207,7 +219,8 @@ export class Game {
       const f = this.forage.update(dt, this.player.position);
       for (const g of f.got) this.hud.toast(`+${g.amount} ${g.name.toLowerCase()}`);
       if (f.full && this.forage.warnCd <= 0) { this.hud.toast('Склад полон'); this.forage.warnCd = 3; }
-      // завод: работает в игровом времени
+      // рабочие и завод: работают в игровом времени
+      this.workforce.update(dt);
       const done = this.workshop.update(dt);
       if (done) { this.hud.toast(`Готово: ${done.name} ×${done.count}`); this.sound.buy(); }
       if (this.workshop.blocked && this.villageUI.overlay && !this.villageUI.overlay.classList.contains('hidden')) this.villageUI.render();

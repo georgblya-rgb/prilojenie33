@@ -214,13 +214,86 @@ try {
   // ---------- Миграция: старые тушки становятся мясом ----------
   {
     const { page, errors } = await openPage(browser, null);
-    await page.evaluate(() => localStorage.setItem('hunt3d_save_v1', JSON.stringify({ money: 100, carcasses: { deer: 2, rabbit: 1 }, ammo: { rifle: 5 } })));
+    const migSave = JSON.stringify({ money: 100, carcasses: { deer: 2, rabbit: 1 }, ammo: { rifle: 5 } });
+    await page.evaluateOnNewDocument((data) => { if (!sessionStorage.getItem('inj')) { localStorage.setItem('hunt3d_save_v1', data); sessionStorage.setItem('inj', '1'); } }, migSave);
     await page.reload({ waitUntil: 'networkidle0' });
     await sleep(800);
     const meat = await page.evaluate(() => window.game.econ.stock.meat);
     check('Миграция: тушки старого сохранения → мясо (2 оленя + заяц = 9)', meat === 9, `мясо=${meat}`);
     check('Миграция: сохранение переписано в формате v3', await page.evaluate(() => JSON.parse(localStorage.getItem('hunt3d_save_v1')).v === 3));
     check('Миграция: без ошибок', errors.length === 0, errors.slice(0, 2).join(' | '));
+    await page.evaluate(() => localStorage.clear());
+    await page.close();
+  }
+
+  // ---------- Этап 3: рабочие, зарплата, офлайн ----------
+  {
+    const { page, errors } = await openPage(browser, null);
+    await page.click('#playBtn'); await sleep(300);
+    await page.evaluate(() => {
+      const g = window.game; g.econ.money = 5000;
+      g.econ.buildOrUpgrade('p1'); g.world.setPlotLevel('p1', 1);      // 1 место
+      g.econ.buildOrUpgrade('p2'); g.econ.buildOrUpgrade('p2'); g.world.setPlotLevel('p2', 2); // +2 места
+      g.econ.save();
+    });
+    await page.keyboard.press('KeyV');
+    await page.waitForFunction(() => window.game.state === 'village', { timeout: 5000 }).catch(() => {});
+    await page.click('button[data-act="hire"][data-id="hunter"]');
+    const hired = await page.waitForFunction(() => window.game.econ.workers.hunter === 1, { timeout: 5000 }).then(() => true, () => false);
+    check('Рабочие: найм охотника через меню деревни', hired);
+    await page.keyboard.press('KeyV');
+    await page.waitForFunction(() => window.game.state === 'playing', { timeout: 5000 }).catch(() => {});
+    // охотник приносит мясо (игровое время 40 с)
+    const r1 = await page.evaluate(() => {
+      const g = window.game; const m0 = g.econ.stock.meat; g.workforce.update(40); return g.econ.stock.meat - m0;
+    });
+    check('Охотник: каждые 40 сек приносит 2 мяса', r1 === 2, `+${r1}`);
+    // зарплата раз в день (300 с)
+    const r2 = await page.evaluate(() => {
+      const g = window.game; const m0 = g.econ.money; g.workforce.update(300); return g.econ.money - m0;
+    });
+    check('Зарплата: раз в игровой день списывается', r2 === -60, `${r2}$`);
+    // нет денег на зарплату — рабочие стоят
+    const r3 = await page.evaluate(() => {
+      const g = window.game; g.econ.money = 0; g.workforce.update(300);
+      const m0 = g.econ.stock.meat; g.workforce.update(40);
+      return { unpaid: g.workforce.unpaid, meatDelta: g.econ.stock.meat - m0 };
+    });
+    check('Зарплата: без денег рабочие стоят', r3.unpaid && r3.meatDelta === 0, JSON.stringify(r3));
+    // мясник запускает рецепт сам
+    await page.evaluate(() => {
+      const g = window.game; g.econ.money = 5000; g.econ.hire('butcher'); g.econ.hire('seller');
+      g.workforce.update(300); // день с оплатой снимает простой
+      g.econ.workshop = true; g.world.setWorkshop(true);
+      g.econ.stock.meat = 5; g.econ.stock.salt = 2; g.econ.save();
+      g.workforce.update(1);
+    });
+    const butcher = await page.evaluate(() => window.game.econ.job && window.game.econ.job.key);
+    check('Мясник: сам запускает выбранный рецепт', butcher === 'sausage', String(butcher));
+    // продавец продаёт готовые товары
+    const sold = await page.evaluate(() => {
+      const g = window.game; g.econ.stock.sausage = 4; const m0 = g.econ.money; g.workforce.update(30); return g.econ.money - m0;
+    });
+    check('Продавец: раз в 30 сек продаёт готовые товары', sold === 4 * 75, `+${sold}$`);
+    check('Этап 3: без ошибок', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.evaluate(() => localStorage.clear());
+    await page.close();
+  }
+
+  // ---------- Офлайн: время без игры ----------
+  {
+    const { page, errors } = await openPage(browser, null);
+    await page.click('#playBtn'); await sleep(300);
+    // сохранение «10 минут назад» с одним охотником и домом на 1 место
+    const offSave = JSON.stringify({ money: 5000, village: { p1: 1 }, workers: { hunter: 1, butcher: 0, seller: 0 }, dayClock: 0, savedAt: Date.now() - 10 * 60 * 1000, v: 3 });
+    await page.evaluate(() => sessionStorage.clear());
+    await page.evaluateOnNewDocument((data) => { if (!sessionStorage.getItem('inj')) { localStorage.setItem('hunt3d_save_v1', data); sessionStorage.setItem('inj', '1'); } }, offSave);
+    await page.reload({ waitUntil: 'networkidle0' });
+    const toast = await page.waitForFunction(() => [...document.querySelectorAll('.toast-item')].some((t) => t.textContent.includes('Пока вас не было')), { timeout: 5000 }).then(() => true, () => false);
+    check('Офлайн: при возврате показывается итог за время отсутствия', toast);
+    const meat = await page.evaluate(() => window.game.econ.stock.meat);
+    check('Офлайн: охотник принёс мясо за 10 минут (склад ограничен)', meat > 0, `мясо=${meat}`);
+    check('Офлайн: без ошибок', errors.length === 0, errors.slice(0, 2).join(' | '));
     await page.evaluate(() => localStorage.clear());
     await page.close();
   }

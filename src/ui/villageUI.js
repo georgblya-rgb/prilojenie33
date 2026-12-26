@@ -1,4 +1,4 @@
-import { HOUSES, PLOTS, MAX_HOUSE_LEVEL, WAREHOUSE, WORKSHOP, RECIPES, ITEMS } from '../data/config.js';
+import { HOUSES, PLOTS, MAX_HOUSE_LEVEL, WAREHOUSE, WORKSHOP, RECIPES, ITEMS, WORKERS, DAY_SECONDS } from '../data/config.js';
 
 // Меню деревни (V): дома, склад, завод.
 export class VillageUI {
@@ -80,6 +80,26 @@ export class VillageUI {
       html += '<div class="subtitle" id="vjob" style="margin-top:10px"></div>';
     }
 
+    // --- Рабочие ---
+    html += `<div class="shop-section">Рабочие</div><div class="subtitle" id="vwages"></div><div class="grid">`;
+    for (const k in WORKERS) {
+      const w = WORKERS[k];
+      const n = e.workers[k];
+      const slotsFree = e.hiredCount() < e.workerSlots();
+      html += `<div class="card"><div class="cname">${w.name}: ${n}</div><div class="cdesc">${w.desc}. Зарплата ${w.wage}$ в день, найм ${w.hire}$</div>`;
+      html += `<div class="flex"><button class="btn" data-act="hire" data-id="${k}" ${slotsFree && e.money >= w.hire ? '' : 'disabled'}>Нанять</button>`;
+      html += `<button class="btn ghost" data-act="fire" data-id="${k}" ${n > 0 ? '' : 'disabled'}>Уволить</button></div>`;
+      if (k === 'butcher') {
+        html += '<div class="cdesc" style="margin-top:8px">Что готовить:</div><div class="flex">';
+        for (const r in RECIPES) {
+          html += `<button class="btn ${e.autoRecipe === r ? '' : 'ghost'}" data-act="auto" data-id="${r}">${RECIPES[r].name}</button>`;
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+
     // --- Участки ---
     html += '<div class="shop-section">Участки</div><div class="grid">';
     for (const p of PLOTS) {
@@ -104,11 +124,22 @@ export class VillageUI {
     html += '</div>';
 
     this.body.innerHTML = html;
-    this.overlay.querySelector('#vSlots').textContent = `Мест для рабочих: ${e.workerSlots()}`;
+    this.overlay.querySelector('#vSlots').textContent = `Мест для рабочих: ${e.hiredCount()} / ${e.workerSlots()}`;
     this._progress();
   }
 
   _progress() {
+    const wEl = this.overlay.querySelector('#vwages');
+    if (wEl) {
+      const e = this.game.econ;
+      const left = Math.max(0, Math.ceil(DAY_SECONDS - e.dayClock));
+      const mm = String(Math.floor(left / 60)).padStart(1, '0');
+      const ss = String(left % 60).padStart(2, '0');
+      const due = e.wagesPerDay();
+      wEl.textContent = due
+        ? `Зарплата в день: ${due}$ • следующая выплата через ${mm}:${ss}` + (this.game.workforce.unpaid ? ' • рабочие стоят: не хватило денег' : '')
+        : 'Рабочих пока нет';
+    }
     const el = this.overlay.querySelector('#vjob');
     if (!el) return;
     const j = this.game.econ.job;
@@ -134,6 +165,13 @@ export class VillageUI {
       const r = g.econ.buildWorkshop();
       if (r.ok) { g.world.setWorkshop(true); g.sound.buy(); g.hud.toast('Завод построен'); }
       else g.hud.toast(r.reason === 'money' ? 'Не хватает денег' : 'Завод уже построен');
+    } else if (kind === 'hire' || kind === 'fire') {
+      const r = kind === 'hire' ? g.econ.hire(id) : g.econ.fire(id);
+      if (r.ok) g.hud.toast(`${WORKERS[id].name}: ${kind === 'hire' ? 'нанят' : 'уволен'}`);
+      else g.hud.toast({ slots: 'Нет свободных мест — постройте или улучшите дом', money: 'Не хватает денег', none: 'Некого увольнять' }[r.reason] || 'Нельзя');
+    } else if (kind === 'auto') {
+      g.econ.autoRecipe = id; g.econ.save();
+      g.hud.toast(`Мясник готовит: ${RECIPES[id].name}`);
     } else if (kind === 'recipe') {
       const r = g.workshop.start(id);
       if (r.ok) g.hud.toast(`Запущено: ${RECIPES[id].name}`);

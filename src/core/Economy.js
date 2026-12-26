@@ -1,4 +1,4 @@
-import { WEAPONS, HOUSES, PLOTS, MAX_HOUSE_LEVEL, ITEMS, WAREHOUSE, MEAT_YIELD, RECIPES, WORKSHOP } from '../data/config.js';
+import { WEAPONS, HOUSES, PLOTS, MAX_HOUSE_LEVEL, ITEMS, WAREHOUSE, MEAT_YIELD, RECIPES, WORKSHOP, WORKERS } from '../data/config.js';
 
 const SAVE_KEY = 'hunt3d_save_v1';
 const VERSION = 3;
@@ -18,6 +18,10 @@ export class Economy {
     this.warehouseLevel = 0; // улучшения склада
     this.workshop = false;   // завод построен
     this.job = null;         // текущий рецепт на заводе: {key, left}
+    this.workers = { hunter: 0, butcher: 0, seller: 0 };
+    this.autoRecipe = 'sausage'; // что мясник готовит сам
+    this.dayClock = 0;       // секунд прошло в текущем игровом дне
+    this.savedAt = Date.now();
     this.load();
   }
 
@@ -51,6 +55,11 @@ export class Economy {
     this.workshop = s.workshop === true;
     const j = s.job;
     this.job = j && RECIPES[j.key] && Number.isFinite(j.left) ? { key: j.key, left: Math.max(0, j.left) } : null;
+    // рабочие
+    for (const k in WORKERS) this.workers[k] = Math.floor(num(s.workers?.[k], 0));
+    this.autoRecipe = RECIPES[s.autoRecipe] ? s.autoRecipe : 'sausage';
+    this.dayClock = num(s.dayClock, 0);
+    this.savedAt = Number.isFinite(s.savedAt) ? s.savedAt : Date.now();
 
     // миграция v2 → v3: тушки становятся мясом на складе
     if ((s.v || 2) < 3) {
@@ -71,6 +80,8 @@ export class Economy {
         hasCar: this.hasCar, village: this.village,
         stock: this.stock, warehouseLevel: this.warehouseLevel,
         workshop: this.workshop, job: this.job,
+        workers: this.workers, autoRecipe: this.autoRecipe,
+        dayClock: this.dayClock, savedAt: Date.now(),
       }));
     } catch (e) { /* приватный режим — игнорируем */ }
   }
@@ -144,6 +155,26 @@ export class Economy {
     this.village[plotId] = cur + 1;
     this.save();
     return { ok: true, level: cur + 1 };
+  }
+
+  // --- рабочие ---
+  hiredCount() { let n = 0; for (const k in WORKERS) n += this.workers[k]; return n; }
+  wagesPerDay() { let w = 0; for (const k in WORKERS) w += this.workers[k] * WORKERS[k].wage; return w; }
+
+  hire(type) {
+    if (!WORKERS[type]) return { ok: false, reason: 'type' };
+    if (this.hiredCount() >= this.workerSlots()) return { ok: false, reason: 'slots' };
+    if (!this.spend(WORKERS[type].hire)) return { ok: false, reason: 'money' };
+    this.workers[type]++;
+    this.save();
+    return { ok: true };
+  }
+
+  fire(type) {
+    if (!this.workers[type]) return { ok: false, reason: 'none' };
+    this.workers[type]--;
+    this.save();
+    return { ok: true };
   }
 
   // Сколько мест для рабочих дают все дома.
