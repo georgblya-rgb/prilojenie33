@@ -67,8 +67,10 @@ jobs:
           path: ${{ runner.temp }}/diag
           if-no-files-found: warn
 
-      - name: Установка зависимостей (без electron — для APK он не нужен)
-        run: npm ci --omit=optional
+      - name: Установка зависимостей (electron не скачиваем — для APK он не нужен)
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: npm ci
 
       - name: Сборка игры (dist/) и копирование в Android-проект
         run: |
