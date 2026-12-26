@@ -63,6 +63,10 @@ try {
     // магазин: все картинки должны загрузиться (раньше были битые пути)
     const broken = await page.evaluate(() => [...document.querySelectorAll('img')].filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.getAttribute('src')));
     check('ПК: картинки в магазине загружаются', broken.length === 0, broken.join(', '));
+    check('Звери: у всех заданы координаты (нет NaN)', await page.evaluate(() => window.game.animals.list.every((x) => Number.isFinite(x.sprite.position.x) && Number.isFinite(x.sprite.position.z))));
+    // опасность считается только в игре: закрываем магазин
+    await page.keyboard.press('KeyB');
+    await page.waitForFunction(() => window.game.state === 'playing', { timeout: 5000 }).catch(() => {});
     // опасный зверь рядом → предупреждение
     await page.evaluate(() => {
       // не меняем общую конфигурацию (def), только ставим реального агрессивного зверя рядом

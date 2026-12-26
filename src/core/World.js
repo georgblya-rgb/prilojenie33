@@ -6,6 +6,7 @@ import { rand } from './util.js';
 export class World {
   constructor(scene, textures, treeCount = WORLD.treeCount, plots = []) {
     this.scene = scene;
+    this.half = WORLD.half; // половина размера карты: нужна игроку, зверям, машине и миникарте
     this.treeCount = treeCount;
     this.plots = plots;
     this.textures = textures;
