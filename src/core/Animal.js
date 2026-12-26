@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { ANIMALS } from '../data/config.js';
 import { rand, clamp } from './util.js';
 
+const _away = new THREE.Vector3(); // переиспользуем, чтобы не плодить мусор для сборщика
+
 // Одно животное: спрайт-биллборд с простым ИИ (блуждание / убегание).
 export class Animal {
   constructor(type, texture, world) {
@@ -31,9 +33,9 @@ export class Animal {
 
     if (d < fleeR) {
       // убегаем от игрока
-      const away = new THREE.Vector3().subVectors(this.sprite.position, playerPos).setY(0).normalize();
-      const sp = this.def.aggressive ? this.def.speed * 0.7 : this.def.speed;
-      this.vel.lerp(away.multiplyScalar(sp), 0.12);
+      _away.subVectors(this.sprite.position, playerPos).setY(0).normalize().multiplyScalar(
+        this.def.aggressive ? this.def.speed * 0.7 : this.def.speed);
+      this.vel.lerp(_away, 0.12);
     } else {
       // спокойное блуждание
       this.wander -= dt;

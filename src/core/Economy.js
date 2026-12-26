@@ -14,18 +14,20 @@ export class Economy {
     this.load();
   }
 
+  // Загрузка с проверкой: повреждённое или старое сохранение не должно ломать игру.
   load() {
-    try {
-      const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      if (s) {
-        this.money = s.money ?? 0;
-        this.ownedWeapons = s.ownedWeapons ?? ['rifle'];
-        this.currentWeapon = s.currentWeapon ?? 'rifle';
-        this.ammo = Object.assign(this.ammo, s.ammo || {});
-        this.carcasses = Object.assign(this.carcasses, s.carcasses || {});
-        this.hasCar = !!s.hasCar;
-      }
-    } catch (e) { /* нет сохранения — играем с нуля */ }
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { s = null; }
+    if (!s || typeof s !== 'object') return;
+    const num = (v, def) => (Number.isFinite(v) && v >= 0 ? v : def);
+    this.money = num(s.money, 0);
+    const owned = Array.isArray(s.ownedWeapons) ? s.ownedWeapons.filter((k) => k in WEAPONS) : [];
+    this.ownedWeapons = owned.length ? owned : ['rifle'];
+    if (!this.ownedWeapons.includes('rifle')) this.ownedWeapons.unshift('rifle');
+    this.currentWeapon = this.ownedWeapons.includes(s.currentWeapon) ? s.currentWeapon : 'rifle';
+    for (const k in WEAPONS) this.ammo[k] = num(s.ammo?.[k], this.ammo[k]);
+    for (const k in ANIMALS) this.carcasses[k] = Math.floor(num(s.carcasses?.[k], 0));
+    this.hasCar = s.hasCar === true;
   }
 
   save() {

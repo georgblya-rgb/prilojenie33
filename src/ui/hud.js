@@ -4,6 +4,7 @@ import { PLAYER, WEAPONS } from '../data/config.js';
 export class Hud {
   constructor(game) {
     this.game = game;
+    this._cache = {};
     this.root = document.createElement('div');
     this.root.id = 'hud';
     this.root.innerHTML = `
@@ -68,13 +69,20 @@ export class Hud {
     setTimeout(() => t.remove(), 2500);
   }
 
+  // Записываем в DOM только при изменении — меньше работы браузера каждый кадр.
+  _set(key, el, value, prop = 'textContent') {
+    if (this._cache[key] === value) return;
+    this._cache[key] = value;
+    if (prop === 'width') el.style.width = value; else el.textContent = value;
+  }
+
   update(game) {
     const e = game.econ, p = game.player;
-    this.el.hp.style.width = (p.health / PLAYER.maxHealth * 100) + '%';
-    this.el.money.textContent = Math.floor(e.money);
-    this.el.carcasses.textContent = Object.values(e.carcasses).reduce((a, b) => a + b, 0);
-    this.el.wname.textContent = WEAPONS[e.currentWeapon].name;
-    this.el.ammo.textContent = e.ammo[e.currentWeapon];
+    this._set('hp', this.el.hp, (p.health / PLAYER.maxHealth * 100).toFixed(1) + '%', 'width');
+    this._set('money', this.el.money, Math.floor(e.money));
+    this._set('carc', this.el.carcasses, Object.values(e.carcasses).reduce((a, b) => a + b, 0));
+    this._set('wname', this.el.wname, WEAPONS[e.currentWeapon].name);
+    this._set('ammo', this.el.ammo, e.ammo[e.currentWeapon]);
 
     let hint = '';
     const T = game.touchMode;
@@ -86,7 +94,7 @@ export class Hud {
 
     this.setLockHint(game.state === 'playing' && !p.isLocked);
     const dn = game.animals.danger;
-    this.dangerEl.textContent = dn ? `Опасность: ${dn}!` : '';
+    this._set('danger', this.dangerEl, dn ? `Опасность: ${dn}!` : '');
     this.dangerEl.classList.toggle('hidden', !dn);
     this._minimap(game);
   }

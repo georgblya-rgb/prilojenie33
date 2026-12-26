@@ -106,6 +106,19 @@ try {
     await page.close();
   }
 
+  // ---------- Повреждённое сохранение не ломает запуск ----------
+  {
+    const { page, errors } = await openPage(browser, null);
+    await page.evaluate(() => localStorage.setItem('hunt3d_save_v1', '{"money":"abc","ownedWeapons":"x","ammo":null,"carcasses":[1,2]}'));
+    await page.reload({ waitUntil: 'networkidle0' });
+    await sleep(600);
+    const ok = await page.evaluate(() => window.game && window.game.econ.ownedWeapons.includes('rifle') && window.game.econ.money === 0);
+    check('Сохранение: повреждённые данные → игра стартует с безопасными значениями', ok);
+    check('Сохранение: без ошибок', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.evaluate(() => localStorage.clear());
+    await page.close();
+  }
+
   // ---------- Телефон (портрет, узкий экран) ----------
   {
     const { page, errors } = await openPage(browser, KnownDevices['iPhone 13']);
