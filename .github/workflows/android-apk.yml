@@ -42,7 +42,7 @@ jobs:
         uses: android-actions/setup-android@v4.0.4
         with:
           # пакеты разделяются пробелом (не запятой)
-          packages: "platforms;android-37 build-tools;37.0.0"
+          packages: "platforms;android-37 build-tools;37.0.3"
 
       - name: Установка зависимостей (без electron — для APK он не нужен)
         run: npm ci --omit=optional

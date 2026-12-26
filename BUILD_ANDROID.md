@@ -11,7 +11,7 @@
 | Node.js | 24 (требует Capacitor CLI 9) |
 | Java (JDK) | 21 |
 | Android Gradle Plugin / Gradle | 9.4.1 / 9.8.2 (из шаблона Capacitor) |
-| Android SDK | platform 37, build-tools 37.0.0; minSdk 26 |
+| Android SDK | platform 37, build-tools 37.0.3; minSdk 26 |
 
 ## Сборка в GitHub Actions (основной способ)
 
