@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PLAYER } from '../data/config.js';
+import { PLAYER, PLOTS } from '../data/config.js';
 import { Input } from './Input.js';
 import { Sound } from './Sound.js';
 import { TouchUI, isTouchDevice } from './Touch.js';
@@ -12,6 +12,7 @@ import { Car } from './Car.js';
 import { Hud } from '../ui/hud.js';
 import { ShopUI } from '../ui/shopUI.js';
 import { Menus } from '../ui/menus.js';
+import { VillageUI } from '../ui/villageUI.js';
 
 const SAVE_KEY = 'hunt3d_save_v1';
 const WEAPON_ORDER = ['rifle', 'shotgun', 'sniper'];
@@ -58,7 +59,7 @@ export class Game {
     this.scene.add(this.camera);
 
     // на телефоне меньше деревьев — меньше нагрузка на GPU
-    this.world = new World(this.scene, this.textures, this.touchMode ? 110 : undefined);
+    this.world = new World(this.scene, this.textures, this.touchMode ? 110 : undefined, PLOTS);
     this.player = new Player(this.camera, this.renderer.domElement, this.world, this.touchMode);
     this.touch = this.touchMode ? new TouchUI(this) : null;
     this.player.onLockChange = (locked) => this._onLockChange(locked);
@@ -70,6 +71,8 @@ export class Game {
     this.car = new Car(this.scene, this.textures, this.econ, this.player);
     this.shopUI = new ShopUI(this);
     this.menus = new Menus(this);
+    this.villageUI = new VillageUI(this);
+    for (const p of PLOTS) this.world.setPlotLevel(p.id, this.econ.village[p.id] || 0);
 
     this.animals.spawnInitial();
     this._animate();
@@ -112,6 +115,19 @@ export class Game {
     this.state = 'playing';
     this.player.lock(); // может быть отклонён браузером — тогда подсказка «кликните»
   }
+  // деревня: меню открывается только когда игрок ходит (состояние playing)
+  openVillage() {
+    if (this.state !== 'playing') return;
+    this.state = 'village';
+    this.player.unlock();
+    this.villageUI.open();
+  }
+  closeVillage() {
+    this.villageUI.close();
+    this.state = 'playing';
+    this.player.lock();
+  }
+
   toggleSound() {
     this.sound.setEnabled(!this.sound.enabled);
     this.menus.refreshSound();
@@ -173,8 +189,11 @@ export class Game {
 
     if (this.state === 'shop') {
       if (this.input.wasPressed('KeyB') || this.input.wasPressed('Tab') || this.input.wasPressed('Escape')) this.closeShop();
+    } else if (this.state === 'village') {
+      if (this.input.wasPressed('KeyV') || this.input.wasPressed('Escape')) this.closeVillage();
     } else if (this.state === 'playing') {
       this._switchWeapon();
+      if (this.input.wasPressed('KeyV')) this.openVillage();
       if (this.car.driving) this.car.update(dt, this.input, this.world);
       else this.player.update(dt, this.input, this.world);
       this.animals.update(dt, this.player.position, this.player);

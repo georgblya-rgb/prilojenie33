@@ -16,7 +16,7 @@ export class Menus {
             ? 'Слева внизу — джойстик, свайп по экрану — обзор, «Огонь» — стрельба, «Магазин» — покупки'
             : `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — движение &nbsp; <kbd>Мышь</kbd> — обзор &nbsp; <kbd>Shift</kbd> — бег<br>
           <kbd>ЛКМ</kbd> — выстрел &nbsp; <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> — смена оружия<br>
-          <kbd>B</kbd> — магазин &nbsp; <kbd>F</kbd> — сесть / выйти из машины &nbsp; <kbd>Esc</kbd> — пауза`}
+          <kbd>B</kbd> — магазин &nbsp; <kbd>V</kbd> — деревня &nbsp; <kbd>F</kbd> — сесть / выйти из машины &nbsp; <kbd>Esc</kbd> — пауза`}
         </div>
       </div>`;
     document.body.appendChild(this.start);

@@ -107,6 +107,12 @@ try {
     const a1 = await page.evaluate(() => window.game.econ.ammo.rifle);
     check('Телефон: кнопка «Огонь» стреляет', a1 < a0, `${a0} → ${a1}`);
     check('Телефон: без ошибок в консоли', errors.length === 0, errors.slice(0, 3).join(' | '));
+    const vt = await page.evaluate(() => { const r = document.querySelector('#tbVillage').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await touch('touchStart', [{ x: vt[0], y: vt[1], id: 5 }]);
+    await touch('touchEnd', []);
+    const vOpen = await page.waitForFunction(() => window.game.state === 'village', { timeout: 4000 }).then(() => true, () => false);
+    check('Телефон: кнопка «Дом» открывает деревню', vOpen);
+    await page.evaluate(() => window.game.closeVillage());
     await page.screenshot({ path: path.join(os.tmpdir(), 'hunt3d-phone.png') }).catch(() => {});
     await page.close();
   }
@@ -140,6 +146,29 @@ try {
     const after = await page.evaluate(() => ({ driving: window.game.car.driving, hp: window.game.player.health }));
     check('Машина: смерть за рулём — выход из машины и респавн', !after.driving && after.hp > 0, JSON.stringify(after));
     check('Машина: без ошибок', errors.length === 0, errors.slice(0, 2).join(' | '));
+    await page.evaluate(() => localStorage.clear());
+    await page.close();
+  }
+
+  // ---------- Деревня: постройка, сохранение ----------
+  {
+    const { page, errors } = await openPage(browser, null);
+    await page.click('#playBtn'); await sleep(300);
+    await page.evaluate(() => { window.game.econ.money = 5000; window.game.econ.save(); });
+    await page.keyboard.press('KeyV');
+    const opened = await page.waitForFunction(() => window.game.state === 'village', { timeout: 5000 }).then(() => true, () => false);
+    check('Деревня: V открывает меню деревни', opened);
+    await page.click('button[data-plot="p1"]');
+    const built = await page.waitForFunction(() => window.game.econ.village.p1 === 1, { timeout: 5000 }).then(() => true, () => false);
+    const money = await page.evaluate(() => window.game.econ.money);
+    check('Деревня: постройка дома списывает деньги', built && money === 4200, `деньги=${money}`);
+    check('Деревня: дом появился в мире', await page.evaluate(() => !!window.game.world.plotObjs.p1.house));
+    await page.keyboard.press('KeyV');
+    await page.waitForFunction(() => window.game.state === 'playing', { timeout: 5000 }).catch(() => {});
+    await page.reload({ waitUntil: 'networkidle0' });
+    await sleep(1000);
+    check('Деревня: дом сохраняется после перезагрузки', await page.evaluate(() => window.game.econ.village.p1 === 1 && !!window.game.world.plotObjs.p1.house));
+    check('Деревня: без ошибок', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.evaluate(() => localStorage.clear());
     await page.close();
   }

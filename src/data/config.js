@@ -37,3 +37,26 @@ export const WEAPONS = {
 export const CAR = { name: 'Внедорожник', price: 2400, maxFwd: 32, maxRev: 11, accel: 36, turn: 1.9 };
 
 export const SHOP_POS = { x: 0, z: -55 };
+
+// ===== Деревня (этап 1) =====
+// Участки расположены по кругу вокруг избушки-магазина.
+export const VILLAGE = { center: { x: 0, z: -55 }, radius: 17, plotCount: 6 };
+
+export const PLOTS = Array.from({ length: VILLAGE.plotCount }, (_, i) => {
+  const a = (i / VILLAGE.plotCount) * Math.PI * 2 + Math.PI / 2;
+  return {
+    id: 'p' + (i + 1),
+    name: 'Участок ' + (i + 1),
+    x: +(VILLAGE.center.x + Math.cos(a) * VILLAGE.radius).toFixed(2),
+    z: +(VILLAGE.center.z + Math.sin(a) * VILLAGE.radius).toFixed(2),
+  };
+});
+
+// Индекс = уровень дома. [0] — участок пуст.
+export const HOUSES = [
+  null,
+  { name: 'Лачуга', price: 800, slots: 1, color: 0x8a6a46 },
+  { name: 'Изба',   price: 1500, slots: 2, color: 0xa88a5a },
+  { name: 'Дом',    price: 3000, slots: 3, color: 0xc9b07a },
+];
+export const MAX_HOUSE_LEVEL = HOUSES.length - 1;

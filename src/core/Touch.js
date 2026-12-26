@@ -27,6 +27,7 @@ export class TouchUI {
       <div class="tbtn sm" id="tbShop">Магазин</div>
       <div class="tbtn sm" id="tbCar">Машина</div>
       <div class="tbtn sm" id="tbPause">❚❚</div>
+      <div class="tbtn sm" id="tbVillage">Дом</div>
       <div id="rotateHint">Для удобства поверните телефон</div>
     `;
     document.body.appendChild(this.root);
@@ -41,6 +42,7 @@ export class TouchUI {
     tap('#tbShop', () => game.openShop());
     tap('#tbCar', () => game.toggleCar());
     tap('#tbPause', () => game.pauseGame());
+    tap('#tbVillage', () => game.openVillage());
 
     const fire = this.root.querySelector('#tbFire');
     fire.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); this.input.fireBtn = true; }, { passive: false });

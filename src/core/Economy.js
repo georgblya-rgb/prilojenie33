@@ -1,4 +1,4 @@
-import { WEAPONS, ANIMALS } from '../data/config.js';
+import { WEAPONS, ANIMALS, HOUSES, PLOTS, MAX_HOUSE_LEVEL } from '../data/config.js';
 
 const SAVE_KEY = 'hunt3d_save_v1';
 
@@ -11,6 +11,7 @@ export class Economy {
     this.ammo = { rifle: WEAPONS.rifle.startAmmo, shotgun: 0, sniper: 0 };
     this.carcasses = { rabbit: 0, deer: 0, boar: 0, bear: 0 };
     this.hasCar = false;
+    this.village = {}; // id участка -> уровень дома (1..3); пусто = нет дома
     this.load();
   }
 
@@ -28,6 +29,15 @@ export class Economy {
     for (const k in WEAPONS) this.ammo[k] = num(s.ammo?.[k], this.ammo[k]);
     for (const k in ANIMALS) this.carcasses[k] = Math.floor(num(s.carcasses?.[k], 0));
     this.hasCar = s.hasCar === true;
+    // деревня: берём только известные участки и допустимые уровни
+    const v = {};
+    if (s.village && typeof s.village === 'object') {
+      for (const p of PLOTS) {
+        const l = s.village[p.id];
+        if (Number.isInteger(l) && l >= 1 && l <= MAX_HOUSE_LEVEL) v[p.id] = l;
+      }
+    }
+    this.village = v;
   }
 
   save() {
@@ -36,8 +46,27 @@ export class Economy {
         money: this.money, ownedWeapons: this.ownedWeapons,
         currentWeapon: this.currentWeapon, ammo: this.ammo,
         carcasses: this.carcasses, hasCar: this.hasCar,
+        village: this.village, v: 2,
       }));
     } catch (e) { /* приватный режим — игнорируем */ }
+  }
+
+  // Построить дом (уровень 1) или улучшить существующий. Возвращает {ok, level|reason}.
+  buildOrUpgrade(plotId) {
+    if (!PLOTS.some((p) => p.id === plotId)) return { ok: false, reason: 'plot' };
+    const cur = this.village[plotId] || 0;
+    if (cur >= MAX_HOUSE_LEVEL) return { ok: false, reason: 'max' };
+    if (!this.spend(HOUSES[cur + 1].price)) return { ok: false, reason: 'money' };
+    this.village[plotId] = cur + 1;
+    this.save();
+    return { ok: true, level: cur + 1 };
+  }
+
+  // Сколько мест для рабочих дают все дома.
+  workerSlots() {
+    let s = 0;
+    for (const id in this.village) s += HOUSES[this.village[id]]?.slots || 0;
+    return s;
   }
 
   addMoney(n) { this.money += n; this.save(); }

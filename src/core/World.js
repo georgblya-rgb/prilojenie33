@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { WORLD, SHOP_POS } from '../data/config.js';
+import { WORLD, SHOP_POS, HOUSES } from '../data/config.js';
 import { rand } from './util.js';
 
 // Строит ландшафт: земля, небо, свет, деревья (биллборды), магазин.
 export class World {
-  constructor(scene, textures, treeCount = WORLD.treeCount) {
+  constructor(scene, textures, treeCount = WORLD.treeCount, plots = []) {
     this.scene = scene;
     this.treeCount = treeCount;
+    this.plots = plots;
     this.textures = textures;
     this.shopPos = new THREE.Vector3(SHOP_POS.x, 0, SHOP_POS.z);
     this.obstacles = []; // круги {x, z, r} — стволы деревьев и избушка
@@ -42,7 +43,8 @@ export class World {
       do {
         x = rand(-WORLD.half + 5, WORLD.half - 5);
         z = rand(-WORLD.half + 5, WORLD.half - 5);
-      } while (Math.hypot(x, z) < 18 || Math.hypot(x - this.shopPos.x, z - this.shopPos.z) < 14);
+      } while (Math.hypot(x, z) < 18 || Math.hypot(x - this.shopPos.x, z - this.shopPos.z) < 14
+        || this.plots.some((p) => Math.hypot(x - p.x, z - p.z) < 8));
       sp.position.set(x, sc * 0.46, z);
       s.add(sp);
       this.obstacles.push({ x, z, r: 0.7 });
@@ -66,6 +68,19 @@ export class World {
     ring.position.set(this.shopPos.x, 0.06, this.shopPos.z);
     s.add(ring);
 
+    // участки деревни: кольцо на земле (жёлтое — пусто, зелёное — построено)
+    this.plotObjs = {};
+    for (const p of this.plots) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(5.2, 5.8, 48),
+        new THREE.MeshBasicMaterial({ color: 0xe0c15a, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(p.x, 0.05, p.z);
+      s.add(ring);
+      this.plotObjs[p.id] = { x: p.x, z: p.z, ring, house: null, obstacle: null };
+    }
+
     const label = this._label('МАГАЗИН');
     label.position.set(this.shopPos.x, cabinH + 2.2, this.shopPos.z);
     s.add(label);
@@ -85,6 +100,43 @@ export class World {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
     sp.scale.set(8, 2, 1);
     return sp;
+  }
+
+  // Ставит дом уровня level на участок id (0 — убрать дом).
+  setPlotLevel(id, level) {
+    const pl = this.plotObjs[id];
+    if (!pl) return;
+    if (pl.house) {
+      this.scene.remove(pl.house);
+      pl.house.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+      this.obstacles = this.obstacles.filter((o) => o !== pl.obstacle);
+      pl.house = null; pl.obstacle = null;
+    }
+    pl.ring.material.color.set(level ? 0x8bd450 : 0xe0c15a);
+    if (!level) return;
+    const g = this._house(level);
+    g.position.set(pl.x, 0, pl.z);
+    this.scene.add(g);
+    pl.house = g;
+    pl.obstacle = { x: pl.x, z: pl.z, r: 2.4 + level * 0.5 };
+    this.obstacles.push(pl.obstacle);
+  }
+
+  // Простая 3D-модель дома: стены, крыша, дверь, подпись.
+  _house(level) {
+    const h = HOUSES[level];
+    const g = new THREE.Group();
+    const w = 3.4 + level * 0.8, d = 3.4 + level * 0.8, wh = 2.2 + level * 0.5;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, wh, d), new THREE.MeshStandardMaterial({ color: h.color, roughness: 0.9 }));
+    wall.position.y = wh / 2; g.add(wall);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, 1.9, 4), new THREE.MeshStandardMaterial({ color: 0x5a3a24, roughness: 0.8 }));
+    roof.rotation.y = Math.PI / 4; roof.position.y = wh + 0.95; g.add(roof);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.3, 0.1), new THREE.MeshStandardMaterial({ color: 0x3a2616 }));
+    door.position.set(0, 0.65, d / 2 + 0.05); g.add(door);
+    const label = this._label(h.name);
+    label.position.set(0, wh + 2.9, 0);
+    g.add(label);
+    return g;
   }
 
   // Выталкивает точку (игрок/машина) из препятствий. Модифицирует pos.x/pos.z.
