@@ -125,7 +125,7 @@ try {
       const g = window.game;
       g.econ.hasCar = true;
       g.car.parkNear({ x: 0, z: 0 });
-      g.car.group.position.set(0, 0, 0);
+      g.car.group.position.set(0, 0, 7); // не в центре избушки (там препятствие) и в радиусе F от камеры
       g.camera.position.set(0, 1.7, 3);
     });
     await page.keyboard.press('KeyF');
