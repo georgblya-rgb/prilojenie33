@@ -137,7 +137,7 @@ export class VillageUI {
       const ss = String(left % 60).padStart(2, '0');
       const due = e.wagesPerDay();
       wEl.textContent = due
-        ? `Зарплата в день: ${due}$ • следующая выплата через ${mm}:${ss}` + (this.game.workforce.unpaid ? ' • рабочие стоят: не хватило денег' : '')
+        ? `День ${e.day}. Зарплата в день: ${due}$ • следующая выплата через ${mm}:${ss}` + (this.game.workforce.unpaid ? ' • рабочие стоят: не хватило денег' : '')
         : 'Рабочих пока нет';
     }
     const el = this.overlay.querySelector('#vjob');

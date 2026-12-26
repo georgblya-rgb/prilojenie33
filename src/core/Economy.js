@@ -21,6 +21,7 @@ export class Economy {
     this.workers = { hunter: 0, butcher: 0, seller: 0 };
     this.autoRecipe = 'sausage'; // что мясник готовит сам
     this.dayClock = 0;       // секунд прошло в текущем игровом дне
+    this.day = 1;            // номер игрового дня
     this.savedAt = Date.now();
     this.load();
   }
@@ -59,6 +60,7 @@ export class Economy {
     for (const k in WORKERS) this.workers[k] = Math.floor(num(s.workers?.[k], 0));
     this.autoRecipe = RECIPES[s.autoRecipe] ? s.autoRecipe : 'sausage';
     this.dayClock = num(s.dayClock, 0);
+    this.day = Math.max(1, Math.floor(num(s.day, 1)));
     this.savedAt = Number.isFinite(s.savedAt) ? s.savedAt : Date.now();
 
     // миграция v2 → v3: тушки становятся мясом на складе
@@ -81,7 +83,7 @@ export class Economy {
         stock: this.stock, warehouseLevel: this.warehouseLevel,
         workshop: this.workshop, job: this.job,
         workers: this.workers, autoRecipe: this.autoRecipe,
-        dayClock: this.dayClock, savedAt: Date.now(),
+        dayClock: this.dayClock, day: this.day, savedAt: Date.now(),
       }));
     } catch (e) { /* приватный режим — игнорируем */ }
   }

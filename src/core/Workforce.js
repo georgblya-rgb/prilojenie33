@@ -18,6 +18,7 @@ export class Workforce {
     e.dayClock += dt;
     while (e.dayClock >= DAY_SECONDS) {
       e.dayClock -= DAY_SECONDS;
+      e.day++;
       this._payWages();
     }
     if (this.fullCooldown > 0) this.fullCooldown -= dt;
