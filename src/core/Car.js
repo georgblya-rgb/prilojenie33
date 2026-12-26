@@ -75,10 +75,10 @@ export class Car {
 
   update(dt, input, world) {
     if (!this.driving) return;
-    const turn = (input.isDown('KeyA') || input.isDown('ArrowLeft') ? 1 : 0) -
-                 (input.isDown('KeyD') || input.isDown('ArrowRight') ? 1 : 0);
-    const throttle = (input.isDown('KeyW') || input.isDown('ArrowUp') ? 1 : 0) -
-                     (input.isDown('KeyS') || input.isDown('ArrowDown') ? 1 : 0);
+    const turn = clamp((input.isDown('KeyA') || input.isDown('ArrowLeft') ? 1 : 0) -
+                 (input.isDown('KeyD') || input.isDown('ArrowRight') ? 1 : 0) - input.axis.x, -1, 1);
+    const throttle = clamp((input.isDown('KeyW') || input.isDown('ArrowUp') ? 1 : 0) -
+                     (input.isDown('KeyS') || input.isDown('ArrowDown') ? 1 : 0) + input.axis.y, -1, 1);
 
     this.heading += turn * CAR.turn * dt * (0.4 + Math.min(1, Math.abs(this.speed) / 8));
     this.speed += throttle * CAR.accel * dt;

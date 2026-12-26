@@ -6,6 +6,11 @@ export class Sound {
     this.enabled = localStorage.getItem('hunt3d_sound') !== 'off';
   }
 
+  setEnabled(on) {
+    this.enabled = on;
+    localStorage.setItem('hunt3d_sound', on ? 'on' : 'off');
+  }
+
   _ac() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;

@@ -10,10 +10,11 @@ const LOCK_GRACE = 0.15;  // секунд игнора мыши сразу по�
 const PITCH_MAX = 1.4;    // радиан (~80°)
 
 export class Player {
-  constructor(camera, dom, world) {
+  constructor(camera, dom, world, touch = false) {
     this.camera = camera;
     this.dom = dom;
     this.world = world;
+    this.touch = touch; // сенсорный режим: без pointer lock
     this.yaw = 0;
     this.pitch = 0;
     this.frozen = false;      // true, когда игрок в машине (обзор управляет машина)
@@ -26,29 +27,42 @@ export class Player {
     this.applyRot();
 
     const doc = dom.ownerDocument;
-    doc.addEventListener('mousemove', (e) => this._onMove(e));
-    doc.addEventListener('pointerlockchange', () => {
-      if (this.isLocked) this.lockedAt = performance.now() / 1000;
-      if (this.onLockChange) this.onLockChange(this.isLocked);
-    });
+    if (!touch) {
+      doc.addEventListener('mousemove', (e) => this._onMove(e));
+      doc.addEventListener('pointerlockchange', () => {
+        if (this.isLocked) this.lockedAt = performance.now() / 1000;
+        if (this.onLockChange) this.onLockChange(this.isLocked);
+      });
+    }
   }
 
   get position() { return this.camera.position; }
-  get isLocked() { return this.dom.ownerDocument.pointerLockElement === this.dom; }
+  // На телефоне считаем, что «захвачено» всегда: курсора нет, управление касанием.
+  get isLocked() { return this.touch || this.dom.ownerDocument.pointerLockElement === this.dom; }
 
   lock() {
+    if (this.touch) return;
     try {
       const p = this.dom.requestPointerLock();
       if (p && p.catch) p.catch(() => { /* браузер отказал — игрок кликнет сам */ });
     } catch (e) { /* старые браузеры */ }
   }
 
-  unlock() { this.dom.ownerDocument.exitPointerLock(); }
+  unlock() { if (!this.touch) this.dom.ownerDocument.exitPointerLock(); }
 
   applyRot() { this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ'); }
 
+  // Поворот камеры в радианах (мышь, свайп). Используется и тач-интерфейсом.
+  look(dyaw, dpitch) {
+    if (this.frozen) return;
+    this.yaw -= dyaw;
+    this.pitch = clamp(this.pitch - dpitch, -PITCH_MAX, PITCH_MAX);
+    this.applyRot();
+  }
+
   _onMove(e) {
-    if (!this.isLocked || this.frozen) return;
+    if (this.frozen || this.touch) return;
+    if (this.dom.ownerDocument.pointerLockElement !== this.dom) return;
     if (performance.now() / 1000 - this.lockedAt < LOCK_GRACE) return;
     const mx = e.movementX || 0;
     const my = e.movementY || 0;
@@ -67,8 +81,10 @@ export class Player {
     if (input.isDown('KeyS') || input.isDown('ArrowDown')) f -= 1;
     if (input.isDown('KeyD') || input.isDown('ArrowRight')) r += 1;
     if (input.isDown('KeyA') || input.isDown('ArrowLeft')) r -= 1;
+    f += input.axis.y; r += input.axis.x; // джойстик
+    f = clamp(f, -1, 1); r = clamp(r, -1, 1);
     if (f || r) {
-      const l = Math.hypot(f, r); f /= l; r /= l;
+      const l = Math.hypot(f, r); if (l > 1) { f /= l; r /= l; }
       const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
       // вперёд = (-sin, -cos), вправо = (cos, -sin) в плоскости XZ
       const dx = (-s * f + c * r) * sp * dt;

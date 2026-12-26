@@ -4,8 +4,9 @@ import { rand } from './util.js';
 
 // Строит ландшафт: земля, небо, свет, деревья (биллборды), магазин.
 export class World {
-  constructor(scene, textures) {
+  constructor(scene, textures, treeCount = WORLD.treeCount) {
     this.scene = scene;
+    this.treeCount = treeCount;
     this.textures = textures;
     this.shopPos = new THREE.Vector3(SHOP_POS.x, 0, SHOP_POS.z);
     this.obstacles = []; // круги {x, z, r} — стволы деревьев и избушка
@@ -33,7 +34,7 @@ export class World {
     const treeTex = this.textures.tree;
     const aspect = treeTex.image.width / treeTex.image.height;
     const treeMat = new THREE.SpriteMaterial({ map: treeTex, transparent: true, alphaTest: 0.5 });
-    for (let i = 0; i < WORLD.treeCount; i++) {
+    for (let i = 0; i < this.treeCount; i++) {
       const sc = rand(4, 9);
       const sp = new THREE.Sprite(treeMat);
       sp.scale.set(sc * aspect, sc, 1);

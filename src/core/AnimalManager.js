@@ -12,6 +12,8 @@ export class AnimalManager {
     this.econ = econ;
     this.hud = hud;
     this.list = [];
+    this.dying = [];   // убитые, которые плавно исчезают
+    this.danger = null; // имя ближайшего агрессивного зверя (если близко)
     this.sound = null; // назначает Game
   }
 
@@ -47,7 +49,7 @@ export class AnimalManager {
 
   kill(a) {
     a.dead = true;
-    this.scene.remove(a.sprite);
+    this.dying.push({ sprite: a.sprite, t: 0 });
     const i = this.list.indexOf(a);
     if (i >= 0) this.list.splice(i, 1);
     this.econ.carcasses[a.type] = (this.econ.carcasses[a.type] || 0) + 1;
@@ -59,13 +61,26 @@ export class AnimalManager {
 
   update(dt, playerPos, player) {
     let damaged = false;
+    let near = Infinity, nearName = null;
     for (const a of this.list) {
       a.update(dt, playerPos);
       if (a.def.aggressive) {
         const d = a.sprite.position.distanceTo(playerPos);
         if (d < 3) { player.takeDamage(a.def.contact * dt); damaged = true; }
+        if (d < near) { near = d; nearName = a.def.name; }
       }
     }
+    this.danger = near < 12 ? nearName : null;
+    // затухание мёртвых животных (0.6 с)
+    for (const d of this.dying) {
+      d.t += dt;
+      d.sprite.material.opacity = Math.max(0, 1 - d.t / 0.6);
+      d.sprite.position.y -= dt * 0.8;
+    }
+    this.dying = this.dying.filter((d) => {
+      if (d.t >= 0.6) { this.scene.remove(d.sprite); return false; }
+      return true;
+    });
     if (!damaged) player.regen(dt);
   }
 }

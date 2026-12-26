@@ -4,6 +4,8 @@ export class Input {
     this.down = new Set();
     this.pressed = new Set(); // нажато именно в этом кадре
     this.mouseHeld = false;   // ЛКМ зажата (для автоогня)
+    this.fireBtn = false;     // кнопка «Огонь» на телефоне
+    this.axis = { x: 0, y: 0 }; // джойстик: x вправо+, y вперёд+ (диапазон -1..1)
 
     window.addEventListener('keydown', (e) => {
       if (['Tab', 'Space'].includes(e.code)) e.preventDefault();
@@ -13,7 +15,7 @@ export class Input {
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('mousedown', (e) => { if (e.button === 0) this.mouseHeld = true; });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseHeld = false; });
-    window.addEventListener('blur', () => { this.down.clear(); this.mouseHeld = false; });
+    window.addEventListener('blur', () => { this.down.clear(); this.mouseHeld = false; this.fireBtn = false; this.axis.x = this.axis.y = 0; });
     window.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 

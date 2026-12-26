@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PLAYER } from '../data/config.js';
 import { Input } from './Input.js';
 import { Sound } from './Sound.js';
+import { TouchUI, isTouchDevice } from './Touch.js';
 import { Economy } from './Economy.js';
 import { World } from './World.js';
 import { Player } from './Player.js';
@@ -20,7 +21,10 @@ const WEAPON_ORDER = ['rifle', 'shotgun', 'sniper'];
 export class Game {
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.touchMode = isTouchDevice();
+    if (this.touchMode) document.body.classList.add('touch');
+    // на телефоне пиксели дороже: ограничиваем плотность, чтобы не тормозило
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.touchMode ? 1.5 : 2));
     this.renderer.setSize(innerWidth, innerHeight);
     document.getElementById('app').appendChild(this.renderer.domElement);
 
@@ -36,6 +40,8 @@ export class Game {
     this.textures = {};
 
     addEventListener('resize', () => this._resize());
+    // сворачиваем/переключаем вкладку — ставим игру на паузу (не копим время и батарею)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.pauseGame(); });
     this.renderer.domElement.addEventListener('click', () => {
       if (this.state === 'playing' && !this.player.isLocked) this.player.lock();
     });
@@ -51,8 +57,10 @@ export class Game {
     await this._loadTextures();
     this.scene.add(this.camera);
 
-    this.world = new World(this.scene, this.textures);
-    this.player = new Player(this.camera, this.renderer.domElement, this.world);
+    // на телефоне меньше деревьев — меньше нагрузка на GPU
+    this.world = new World(this.scene, this.textures, this.touchMode ? 110 : undefined);
+    this.player = new Player(this.camera, this.renderer.domElement, this.world, this.touchMode);
+    this.touch = this.touchMode ? new TouchUI(this) : null;
     this.player.onLockChange = (locked) => this._onLockChange(locked);
     this.hud = new Hud(this);
     this.animals = new AnimalManager(this.scene, this.textures, this.world, this.econ, this.hud);
@@ -79,8 +87,20 @@ export class Game {
   }
 
   // --- переходы между состояниями ---
-  startGame() { this.menus.hideStart(); this.state = 'playing'; this.player.lock(); }
-  resume() { this.menus.hidePause(); this.state = 'playing'; this.player.lock(); }
+  startGame() {
+    this.menus.hideStart(); this.state = 'playing'; this.player.lock();
+    if (this.touchMode) document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  // пауза кнопкой на телефоне (на ПК пауза — это Esc через pointer lock)
+  pauseGame() {
+    if (this.state !== 'playing') return;
+    this.state = 'paused';
+    this.menus.showPause();
+  }
+  resume() {
+    this.menus.hidePause(); this.state = 'playing'; this.player.lock();
+    if (this.touchMode) document.documentElement.requestFullscreen?.().catch(() => {});
+  }
   openShop() {
     if (this.state !== 'playing') return;
     this.state = 'shop';
@@ -92,6 +112,11 @@ export class Game {
     this.state = 'playing';
     this.player.lock(); // может быть отклонён браузером — тогда подсказка «кликните»
   }
+  toggleSound() {
+    this.sound.setEnabled(!this.sound.enabled);
+    this.menus.refreshSound();
+    this.hud.toast(this.sound.enabled ? 'Звук включён' : 'Звук выключен');
+  }
   resetSave() { localStorage.removeItem(SAVE_KEY); location.reload(); }
 
   _onLockChange(locked) {
@@ -99,7 +124,7 @@ export class Game {
     this.hud.setLockHint(this.state === 'playing' && !locked);
   }
 
-  _toggleCar() {
+  toggleCar() {
     if (this.car.driving) {
       this.car.exit();
       this.weapon.viewModel.visible = true;
@@ -109,12 +134,22 @@ export class Game {
     }
   }
 
+  // выбрать оружие по номеру слота (1..3), только купленное
+  selectWeapon(k) {
+    if (!this.econ.ownedWeapons.includes(k)) return;
+    this.econ.currentWeapon = k; this.econ.save(); this.weapon.setWeapon(k);
+  }
+
+  // кнопка «Оружие» на телефоне: перебирает купленное по кругу
+  cycleWeapon() {
+    const owned = WEAPON_ORDER.filter((k) => this.econ.ownedWeapons.includes(k));
+    const i = owned.indexOf(this.econ.currentWeapon);
+    this.selectWeapon(owned[(i + 1) % owned.length]);
+  }
+
   _switchWeapon() {
     for (let i = 0; i < WEAPON_ORDER.length; i++) {
-      if (this.input.wasPressed('Digit' + (i + 1))) {
-        const k = WEAPON_ORDER[i];
-        if (this.econ.ownedWeapons.includes(k)) { this.econ.currentWeapon = k; this.econ.save(); this.weapon.setWeapon(k); }
-      }
+      if (this.input.wasPressed('Digit' + (i + 1))) this.selectWeapon(WEAPON_ORDER[i]);
     }
   }
 
@@ -147,10 +182,11 @@ export class Game {
       this.weapon.update(dt);
 
       // автоогонь: пока ЛКМ зажата и курсор захвачен, и не в машине
-      if (this.input.mouseHeld && this.player.isLocked && !this.car.driving) this.weapon.tryFire();
+      if ((this.input.mouseHeld || this.input.fireBtn) && this.player.isLocked && !this.car.driving) this.weapon.tryFire();
       if (this.input.wasPressed('KeyB') || this.input.wasPressed('Tab')) this.openShop();
-      if (this.input.wasPressed('KeyF')) this._toggleCar();
+      if (this.input.wasPressed('KeyF')) this.toggleCar();
       if (this.input.wasPressed('KeyH')) this.hud.toggleHelp();
+      if (this.input.wasPressed('KeyM')) this.toggleSound();
 
       this.hud.vignette(performance.now() / 1000 - this.player.lastDamage < 0.35);
       if (this.player.health <= 0) {
@@ -161,6 +197,7 @@ export class Game {
       this.hud.update(this);
     }
 
+    this.touch?.setActive(this.state === 'playing');
     this.input.endFrame();
     this.renderer.render(this.scene, this.camera);
   }

@@ -20,6 +20,7 @@ export class Hud {
       <canvas id="minimap" width="160" height="160"></canvas>
       <div id="hint"></div>
       <div id="toast"></div>
+      <div id="danger" class="danger hidden">Опасность!</div>
       <div id="lockhint" class="lockhint hidden">Кликните по экрану, чтобы продолжить</div>
       <div id="helpbox" class="helpbox hidden">
         <b>Управление</b><br>
@@ -39,6 +40,7 @@ export class Hud {
       toast: this.root.querySelector('#toast'),
     };
     this.lockhint = this.root.querySelector('#lockhint');
+    this.dangerEl = this.root.querySelector('#danger');
     this.vig = this.root.querySelector('#vignette');
     this.crosshair = this.root.querySelector('#crosshair');
     this.helpbox = this.root.querySelector('#helpbox');
@@ -75,13 +77,17 @@ export class Hud {
     this.el.ammo.textContent = e.ammo[e.currentWeapon];
 
     let hint = '';
-    if (game.car.driving) hint = 'F — выйти • WASD — ехать';
-    else if (e.hasCar && p.position.distanceTo(game.car.group.position) < 5) hint = 'F — сесть в машину';
-    else if (p.position.distanceTo(game.world.shopPos) < 7) hint = 'B — открыть магазин';
+    const T = game.touchMode;
+    if (game.car.driving) hint = T ? 'Джойстик — ехать • «Машина» — выйти' : 'F — выйти • WASD — ехать';
+    else if (e.hasCar && p.position.distanceTo(game.car.group.position) < 5) hint = T ? 'Нажмите «Машина», чтобы сесть' : 'F — сесть в машину';
+    else if (p.position.distanceTo(game.world.shopPos) < 7) hint = T ? 'Нажмите «Магазин»' : 'B — открыть магазин';
     if (hint) { this.el.hint.textContent = hint; this.el.hint.classList.add('show'); }
     else this.el.hint.classList.remove('show');
 
     this.setLockHint(game.state === 'playing' && !p.isLocked);
+    const dn = game.animals.danger;
+    this.dangerEl.textContent = dn ? `Опасность: ${dn}!` : '';
+    this.dangerEl.classList.toggle('hidden', !dn);
     this._minimap(game);
   }
 
