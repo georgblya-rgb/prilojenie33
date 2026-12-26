@@ -268,3 +268,11 @@ canvas { display: block; }
 @keyframes pulse { from { opacity: 0.65; } to { opacity: 1; } }
 body.touch #minimap { top: 76px; }
 body.touch .helpbox { top: 150px; }
+
+.speedo {
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+  background: var(--panel); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+  padding: 8px 18px; font-size: 22px; font-weight: 800; z-index: 6; pointer-events: none;
+}
+.speedo span { color: var(--accent); }
+body.touch .speedo { bottom: auto; top: 110px; }

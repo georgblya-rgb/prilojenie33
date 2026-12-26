@@ -22,6 +22,7 @@ export class Hud {
       <div id="hint"></div>
       <div id="toast"></div>
       <div id="danger" class="danger hidden">Опасность!</div>
+      <div id="speedo" class="speedo hidden"><span id="kmh">0</span> км/ч</div>
       <div id="lockhint" class="lockhint hidden">Кликните по экрану, чтобы продолжить</div>
       <div id="helpbox" class="helpbox hidden">
         <b>Управление</b><br>
@@ -42,6 +43,8 @@ export class Hud {
     };
     this.lockhint = this.root.querySelector('#lockhint');
     this.dangerEl = this.root.querySelector('#danger');
+    this.speedoEl = this.root.querySelector('#speedo');
+    this.kmhEl = this.root.querySelector('#kmh');
     this.vig = this.root.querySelector('#vignette');
     this.crosshair = this.root.querySelector('#crosshair');
     this.helpbox = this.root.querySelector('#helpbox');
@@ -95,6 +98,10 @@ export class Hud {
     this.setLockHint(game.state === 'playing' && !p.isLocked);
     const dn = game.animals.danger;
     this._set('danger', this.dangerEl, dn ? `Опасность: ${dn}!` : '');
+    // спидометр только в машине (скорость м/с → км/ч)
+    const drv = game.car.driving;
+    this.speedoEl.classList.toggle('hidden', !drv);
+    if (drv) this._set('kmh', this.kmhEl, Math.round(Math.abs(game.car.speed) * 3.6));
     this.dangerEl.classList.toggle('hidden', !dn);
     this._minimap(game);
   }

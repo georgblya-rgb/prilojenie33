@@ -69,8 +69,10 @@ try {
       const g = window.game; const a = g.animals.list.find((x) => x.def.aggressive);
       if (a) a.sprite.position.set(g.camera.position.x + 4, 1, g.camera.position.z - 4);
     });
-    await sleep(500);
-    check('ПК: предупреждение «Опасность» у медведя/кабана', await page.evaluate(() => !document.getElementById('danger').classList.contains('hidden')));
+    // ждём условие (игровое время в headless идёт медленнее реального)
+    const danger = await page.waitForFunction(() => !document.getElementById('danger').classList.contains('hidden'), { timeout: 4000 })
+      .then(() => true, () => false);
+    check('ПК: предупреждение «Опасность» у медведя/кабана', danger);
     check('ПК: ошибок в консоли нет', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
   }
@@ -120,14 +122,18 @@ try {
       g.car.group.position.set(0, 0, 0);
       g.camera.position.set(0, 1.7, 3);
     });
-    await page.keyboard.press('KeyF'); await sleep(200);
-    check('Машина: F сажает в машину', await page.evaluate(() => window.game.car.driving));
+    await page.keyboard.press('KeyF');
+    const seated = await page.waitForFunction(() => window.game.car.driving, { timeout: 5000 }).then(() => true, () => false);
+    check('Машина: F сажает в машину', seated);
     const z0 = await page.evaluate(() => window.game.car.group.position.z);
     // headless-браузер медленный: dt ограничен, поэтому держим газ дольше (игровое время, не реальное)
-    await page.keyboard.down('KeyW'); await sleep(3000); await page.keyboard.up('KeyW');
+    await page.keyboard.down('KeyW');
+    await page.waitForFunction(() => window.game.car.speed > 3, { timeout: 8000, polling: 100 }).catch(() => {});
+    await page.keyboard.up('KeyW');
     const z1 = await page.evaluate(() => window.game.car.group.position.z);
     const speed = await page.evaluate(() => window.game.car.speed);
-    check('Машина: газ разгоняет машину (WASD)', speed > 2 || z0 - z1 > 0.5, `скорость=${speed.toFixed(1)}, Δz=${(z1 - z0).toFixed(1)}`);
+    check('Машина: газ разгоняет машину (WASD)', speed > 3, `скорость=${speed.toFixed(1)}, Δz=${(z1 - z0).toFixed(1)}`);
+    check('Машина: спидометр показывает скорость', await page.evaluate(() => !document.getElementById('speedo').classList.contains('hidden') && +document.getElementById('kmh').textContent > 0));
     check('Машина: кадры не ломаются (нет ошибок)', errors.length === 0, errors.slice(0, 2).join(' | '));
     await page.evaluate(() => { window.game.player.takeDamage(1000); });
     await sleep(500);
