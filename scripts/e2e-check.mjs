@@ -58,6 +58,9 @@ try {
     await page.keyboard.press('KeyB'); await sleep(300);
     check('ПК: магазин открывается (B)', await page.evaluate(() => window.game.state === 'shop'));
     await page.keyboard.press('KeyB'); await sleep(200);
+    // магазин: все картинки должны загрузиться (раньше были битые пути)
+    const broken = await page.evaluate(() => [...document.querySelectorAll('img')].filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.getAttribute('src')));
+    check('ПК: картинки в магазине загружаются', broken.length === 0, broken.join(', '));
     // опасный зверь рядом → предупреждение
     await page.evaluate(() => {
       const g = window.game; const a = g.animals.list.find((x) => x.def.aggressive) || g.animals.list[0];

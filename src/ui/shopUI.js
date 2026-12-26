@@ -67,7 +67,7 @@ export class ShopUI {
       const cur = e.currentWeapon === k;
       const card = document.createElement('div');
       card.className = 'card';
-      card.innerHTML = `<img src="assets/${w.tex}.png" alt=""><div class="cname">${w.name}</div><div class="cdesc">Урон ${w.damage}${w.pellets > 1 ? ` ×${w.pellets}` : ''} • дальность ${w.range}м</div>`;
+      card.innerHTML = `<img src="assets/weapons/${w.tex}.png" alt=""><div class="cname">${w.name}</div><div class="cdesc">Урон ${w.damage}${w.pellets > 1 ? ` ×${w.pellets}` : ''} • дальность ${w.range}м</div>`;
       const btn = document.createElement('button');
       btn.className = 'btn'; btn.style.width = '100%';
       if (owned) {
@@ -103,7 +103,7 @@ export class ShopUI {
     const cg = this.body.querySelector('#carGrid');
     const card = document.createElement('div');
     card.className = 'card';
-    card.innerHTML = `<img src="assets/car.png" alt=""><div class="cname">${CAR.name}</div><div class="cdesc">Быстрое перемещение по лесу (F рядом с машиной)</div>`;
+    card.innerHTML = `<img src="assets/env/car.png" alt=""><div class="cname">${CAR.name}</div><div class="cdesc">Быстрое перемещение по лесу (F рядом с машиной)</div>`;
     const btn = document.createElement('button');
     btn.className = 'btn'; btn.style.width = '100%';
     if (e.hasCar) { btn.textContent = 'Куплено'; btn.disabled = true; }
