@@ -9,7 +9,7 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, arena/ffef49b5-prilojenie33]  # ветка сессии — для первой сборки; после проверки можно убрать
 
 permissions:
   contents: read
