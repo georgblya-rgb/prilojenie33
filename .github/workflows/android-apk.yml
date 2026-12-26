@@ -38,11 +38,29 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Android SDK (платформа 37, build-tools)
+      - name: Android SDK — инструменты (без пакетов)
         uses: android-actions/setup-android@v4.0.4
         with:
-          # пакеты разделяются пробелом (не запятой)
-          packages: "platforms;android-37 build-tools;37.0.3"
+          packages: ""
+
+      - name: Диагностика SDK (временно)
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/diag"
+          which sdkmanager || true
+          sdkmanager --version > "$RUNNER_TEMP/diag/version.txt" 2>&1 || true
+          sdkmanager --list > "$RUNNER_TEMP/diag/list.txt" 2>&1 || true
+          sdkmanager "platforms;android-37" "build-tools;37.0.3" > "$RUNNER_TEMP/diag/install.txt" 2>&1
+          echo "install exit=$?" >> "$RUNNER_TEMP/diag/install.txt"
+          ls "$ANDROID_HOME" "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" >> "$RUNNER_TEMP/diag/install.txt" 2>&1 || true
+
+      - name: Загрузить диагностику
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: sdk-diagnostics
+          path: ${{ runner.temp }}/diag
+          if-no-files-found: warn
 
       - name: Установка зависимостей (без electron — для APK он не нужен)
         run: npm ci --omit=optional
