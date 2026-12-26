@@ -13,7 +13,7 @@ export class Hud {
       <div class="hud-topleft">
         <div class="hud-pill">❤ <div class="bar"><i id="hp"></i></div></div>
         <div class="hud-pill">💰 <span class="money" id="money">0</span> $</div>
-        <div class="hud-pill">🎒 <span id="carcasses">0</span> тушек</div>
+        <div class="hud-pill">🎒 Склад <span id="carcasses">0</span>/<span id="cap">20</span></div>
       </div>
       <div class="hud-bottom">
         <div class="weapon-box"><div class="wname" id="wname">Винтовка</div><div class="ammo" id="ammo">0</div></div>
@@ -36,6 +36,7 @@ export class Hud {
       hp: this.root.querySelector('#hp'),
       money: this.root.querySelector('#money'),
       carcasses: this.root.querySelector('#carcasses'),
+      cap: this.root.querySelector('#cap'),
       wname: this.root.querySelector('#wname'),
       ammo: this.root.querySelector('#ammo'),
       hint: this.root.querySelector('#hint'),
@@ -83,7 +84,8 @@ export class Hud {
     const e = game.econ, p = game.player;
     this._set('hp', this.el.hp, (p.health / PLAYER.maxHealth * 100).toFixed(1) + '%', 'width');
     this._set('money', this.el.money, Math.floor(e.money));
-    this._set('carc', this.el.carcasses, Object.values(e.carcasses).reduce((a, b) => a + b, 0));
+    this._set('used', this.el.carcasses, e.used());
+    this._set('cap', this.el.cap, e.capacity());
     this._set('wname', this.el.wname, WEAPONS[e.currentWeapon].name);
     this._set('ammo', this.el.ammo, e.ammo[e.currentWeapon]);
 

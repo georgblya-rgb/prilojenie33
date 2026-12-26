@@ -57,8 +57,8 @@ try {
     await page.mouse.down(); await sleep(900); await page.mouse.up();
     const ammo = await page.evaluate(() => window.game.econ.ammo.rifle);
     check('ПК: стрельба расходует патроны', ammo < 30, `патроны=${ammo}`);
-    await page.keyboard.press('KeyB'); await sleep(300);
-    check('ПК: магазин открывается (B)', await page.evaluate(() => window.game.state === 'shop'));
+    await page.keyboard.press('KeyB');
+    check('ПК: магазин открывается (B)', await page.waitForFunction(() => window.game.state === 'shop', { timeout: 5000 }).then(() => true, () => false));
     await page.keyboard.press('KeyB'); await sleep(200);
     // магазин: все картинки должны загрузиться (раньше были битые пути)
     const broken = await page.evaluate(() => [...document.querySelectorAll('img')].filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.getAttribute('src')));
@@ -158,7 +158,7 @@ try {
     await page.keyboard.press('KeyV');
     const opened = await page.waitForFunction(() => window.game.state === 'village', { timeout: 5000 }).then(() => true, () => false);
     check('Деревня: V открывает меню деревни', opened);
-    await page.click('button[data-plot="p1"]');
+    await page.click('button[data-act="plot"][data-id="p1"]');
     const built = await page.waitForFunction(() => window.game.econ.village.p1 === 1, { timeout: 5000 }).then(() => true, () => false);
     const money = await page.evaluate(() => window.game.econ.money);
     check('Деревня: постройка дома списывает деньги', built && money === 4200, `деньги=${money}`);
@@ -169,6 +169,58 @@ try {
     await sleep(1000);
     check('Деревня: дом сохраняется после перезагрузки', await page.evaluate(() => window.game.econ.village.p1 === 1 && !!window.game.world.plotObjs.p1.house));
     check('Деревня: без ошибок', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.evaluate(() => localStorage.clear());
+    await page.close();
+  }
+
+  // ---------- Этап 2: склад, лес, завод, миграция, продажа ----------
+  {
+    const { page, errors } = await openPage(browser, null);
+    await page.click('#playBtn'); await sleep(300);
+    // подбор лесной добычи
+    const before = await page.evaluate(() => window.game.econ.used());
+    await page.evaluate(() => {
+      const g = window.game; const it = g.forage.items[0];
+      it.sprite.position.set(g.camera.position.x + 0.4, 0.65, g.camera.position.z);
+    });
+    const picked = await page.waitForFunction((b) => window.game.econ.used() > b, { timeout: 5000 }, before).then(() => true, () => false);
+    check('Лес: подбор соли/ягод/грибов/мёда при проходе рядом', picked);
+    // завод: постройка, запуск рецепта, готовый продукт на складе
+    await page.evaluate(() => {
+      const g = window.game; g.econ.money = 5000; g.econ.save();
+      g.econ.buildWorkshop(); g.world.setWorkshop(true);
+      g.econ.stock.meat = 5; g.econ.stock.salt = 2; g.econ.save();
+    });
+    const started = await page.evaluate(() => window.game.workshop.start('sausage'));
+    const stk = await page.evaluate(() => ({ meat: window.game.econ.stock.meat, salt: window.game.econ.stock.salt }));
+    check('Завод: рецепт запускается и списывает ингредиенты', started.ok && stk.meat === 3 && stk.salt === 1, JSON.stringify(started) + ' ' + JSON.stringify(stk));
+    await page.evaluate(() => { window.game.econ.job.left = 0.01; });
+    const cooked = await page.waitForFunction(() => window.game.econ.stock.sausage === 2 && window.game.econ.job === null, { timeout: 8000 }).then(() => true, () => false);
+    check('Завод: готовая колбаса попадает на склад', cooked);
+    // продажа мяса в магазине
+    await page.evaluate(() => { window.game.econ.stock.meat = 3; window.game.econ.save(); });
+    const m0 = await page.evaluate(() => window.game.econ.money);
+    await page.keyboard.press('KeyB');
+    await page.waitForFunction(() => window.game.state === 'shop', { timeout: 5000 }).catch(() => {});
+    await page.click('button[data-sell="meat"]');
+    const m1 = await page.evaluate(() => window.game.econ.money);
+    check('Магазин: продажа мяса со склада', m1 - m0 === 90, `+${m1 - m0}$`);
+    await page.evaluate(() => window.game.closeShop());
+    check('Этап 2: без ошибок', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.evaluate(() => localStorage.clear());
+    await page.close();
+  }
+
+  // ---------- Миграция: старые тушки становятся мясом ----------
+  {
+    const { page, errors } = await openPage(browser, null);
+    await page.evaluate(() => localStorage.setItem('hunt3d_save_v1', JSON.stringify({ money: 100, carcasses: { deer: 2, rabbit: 1 }, ammo: { rifle: 5 } })));
+    await page.reload({ waitUntil: 'networkidle0' });
+    await sleep(800);
+    const meat = await page.evaluate(() => window.game.econ.stock.meat);
+    check('Миграция: тушки старого сохранения → мясо (2 оленя + заяц = 9)', meat === 9, `мясо=${meat}`);
+    check('Миграция: сохранение переписано в формате v3', await page.evaluate(() => JSON.parse(localStorage.getItem('hunt3d_save_v1')).v === 3));
+    check('Миграция: без ошибок', errors.length === 0, errors.slice(0, 2).join(' | '));
     await page.evaluate(() => localStorage.clear());
     await page.close();
   }

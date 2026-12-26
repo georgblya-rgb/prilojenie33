@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { PLAYER, PLOTS } from '../data/config.js';
+import { PLAYER, PLOTS, ITEMS } from '../data/config.js';
+import { Workshop } from './Workshop.js';
+import { ForageManager } from './Forage.js';
 import { Input } from './Input.js';
 import { Sound } from './Sound.js';
 import { TouchUI, isTouchDevice } from './Touch.js';
@@ -73,6 +75,10 @@ export class Game {
     this.menus = new Menus(this);
     this.villageUI = new VillageUI(this);
     for (const p of PLOTS) this.world.setPlotLevel(p.id, this.econ.village[p.id] || 0);
+    this.world.setWorkshop(this.econ.workshop);
+    this.workshop = new Workshop(this.econ);
+    this.forage = new ForageManager(this.scene, this.econ, this.world);
+    this.forage.spawnInitial();
 
     this.animals.spawnInitial();
     this._animate();
@@ -197,6 +203,14 @@ export class Game {
       if (this.car.driving) this.car.update(dt, this.input, this.world);
       else this.player.update(dt, this.input, this.world);
       this.animals.update(dt, this.player.position, this.player);
+      // лесная добыча: подбор при проходе рядом
+      const f = this.forage.update(dt, this.player.position);
+      for (const g of f.got) this.hud.toast(`+${g.amount} ${g.name.toLowerCase()}`);
+      if (f.full && this.forage.warnCd <= 0) { this.hud.toast('Склад полон'); this.forage.warnCd = 3; }
+      // завод: работает в игровом времени
+      const done = this.workshop.update(dt);
+      if (done) { this.hud.toast(`Готово: ${done.name} ×${done.count}`); this.sound.buy(); }
+      if (this.workshop.blocked && this.villageUI.overlay && !this.villageUI.overlay.classList.contains('hidden')) this.villageUI.render();
       this._hurtSound(dt);
       this.weapon.update(dt);
 

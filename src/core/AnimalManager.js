@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ANIMALS, WORLD } from '../data/config.js';
+import { ANIMALS, WORLD, MEAT_YIELD } from '../data/config.js';
 import { Animal } from './Animal.js';
 import { pickWeighted, rand } from './util.js';
 
@@ -52,10 +52,10 @@ export class AnimalManager {
     this.dying.push({ sprite: a.sprite, t: 0 });
     const i = this.list.indexOf(a);
     if (i >= 0) this.list.splice(i, 1);
-    this.econ.carcasses[a.type] = (this.econ.carcasses[a.type] || 0) + 1;
-    this.econ.save();
     this.sound?.kill();
-    this.hud.toast(`Добыто: ${a.def.name}`);
+    const want = MEAT_YIELD[a.type] || 1;
+    const got = this.econ.add('meat', want);
+    this.hud.toast(got > 0 ? `Добыто: ${a.def.name}, мяса +${got}` : 'Склад полон — мясо не сохранено');
     this.spawn(); // поддерживаем численность
   }
 

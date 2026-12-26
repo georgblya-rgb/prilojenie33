@@ -60,3 +60,42 @@ export const HOUSES = [
   { name: 'Дом',    price: 3000, slots: 3, color: 0xc9b07a },
 ];
 export const MAX_HOUSE_LEVEL = HOUSES.length - 1;
+
+// ===== Склад, завод, продукты (этап 2) =====
+// Продукты на складе. price — цена продажи за единицу в магазине.
+export const ITEMS = {
+  meat:      { name: 'Мясо',             price: 30 },
+  salt:      { name: 'Соль',             price: 10 },
+  berries:   { name: 'Ягоды',            price: 8 },
+  mushrooms: { name: 'Грибы',            price: 14 },
+  honey:     { name: 'Мёд',              price: 40 },
+  sausage:   { name: 'Колбаса',          price: 75 },
+  smoked:    { name: 'Копчёности',       price: 110 },
+  dried:     { name: 'Сыровяленое мясо', price: 130 },
+};
+
+// Сколько мяса даёт добыча каждого животного.
+export const MEAT_YIELD = { rabbit: 1, deer: 4, boar: 6, bear: 14 };
+
+// Склад: вместимость (единиц всех продуктов вместе). Улучшения за деньги.
+export const WAREHOUSE = { base: 20, add: 10, maxLevel: 3, costs: [400, 800, 1200] };
+
+// Завод: покупается один раз, стоит на отдельной площадке рядом с деревней.
+export const WORKSHOP = { price: 1800, pos: { x: -14, z: -84 } };
+
+// Рецепты: in — что списывается со склада, time — секунд на один цикл, yield — сколько получаем.
+export const RECIPES = {
+  sausage: { name: 'Колбаса',          in: { meat: 2, salt: 1 }, time: 20, yield: 2 },
+  smoked:  { name: 'Копчёности',       in: { meat: 3, salt: 2 }, time: 30, yield: 2 },
+  dried:   { name: 'Сыровяленое мясо', in: { meat: 2, salt: 2 }, time: 45, yield: 2 },
+};
+
+// Лесная добыча: подбирается при проходе рядом. weight — частота появления.
+export const FORAGE = {
+  salt:      { name: 'Соль',    amount: 2, weight: 4, color: '#e8e8ff' },
+  berries:   { name: 'Ягоды',   amount: 3, weight: 3, color: '#d24b6b' },
+  mushrooms: { name: 'Грибы',   amount: 2, weight: 2, color: '#c9a27a' },
+  honey:     { name: 'Мёд',     amount: 1, weight: 1, color: '#f2b632' },
+};
+export const FORAGE_COUNT = 30;
+export const FORAGE_PICK_RADIUS = 1.8;

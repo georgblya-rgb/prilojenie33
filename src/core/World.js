@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WORLD, SHOP_POS, HOUSES } from '../data/config.js';
+import { WORLD, SHOP_POS, HOUSES, WORKSHOP } from '../data/config.js';
 import { rand } from './util.js';
 
 // Строит ландшафт: земля, небо, свет, деревья (биллборды), магазин.
@@ -44,7 +44,8 @@ export class World {
         x = rand(-WORLD.half + 5, WORLD.half - 5);
         z = rand(-WORLD.half + 5, WORLD.half - 5);
       } while (Math.hypot(x, z) < 18 || Math.hypot(x - this.shopPos.x, z - this.shopPos.z) < 14
-        || this.plots.some((p) => Math.hypot(x - p.x, z - p.z) < 8));
+        || this.plots.some((p) => Math.hypot(x - p.x, z - p.z) < 8)
+        || Math.hypot(x - WORKSHOP.pos.x, z - WORKSHOP.pos.z) < 12);
       sp.position.set(x, sc * 0.46, z);
       s.add(sp);
       this.obstacles.push({ x, z, r: 0.7 });
@@ -100,6 +101,30 @@ export class World {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
     sp.scale.set(8, 2, 1);
     return sp;
+  }
+
+  // Здание завода (появляется после покупки).
+  setWorkshop(on) {
+    if (this.workshopMesh) {
+      this.scene.remove(this.workshopMesh);
+      this.obstacles = this.obstacles.filter((o) => o !== this.workshopObstacle);
+      this.workshopMesh = null;
+    }
+    if (!on) return;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(8, 4.5, 6), new THREE.MeshStandardMaterial({ color: 0x7c8590, roughness: 0.85 }));
+    body.position.y = 2.25; g.add(body);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.6, 6.6), new THREE.MeshStandardMaterial({ color: 0x4a3426 }));
+    roof.position.y = 4.8; g.add(roof);
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.9, 3, 0.9), new THREE.MeshStandardMaterial({ color: 0x5a5f66 }));
+    chimney.position.set(2.4, 6.3, -1.5); g.add(chimney);
+    const label = this._label('ЗАВОД');
+    label.position.set(0, 6.8, 0); g.add(label);
+    g.position.set(WORKSHOP.pos.x, 0, WORKSHOP.pos.z);
+    this.scene.add(g);
+    this.workshopMesh = g;
+    this.workshopObstacle = { x: WORKSHOP.pos.x, z: WORKSHOP.pos.z, r: 5 };
+    this.obstacles.push(this.workshopObstacle);
   }
 
   // Ставит дом уровня level на участок id (0 — убрать дом).

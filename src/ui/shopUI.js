@@ -1,6 +1,6 @@
-import { WEAPONS, CAR } from '../data/config.js';
+import { WEAPONS, CAR, ITEMS } from '../data/config.js';
 
-// Магазин: продажа добычи, покупка оружия, патронов и машины.
+// Магазин (B): продажа продуктов со склада, оружие, патроны и машина.
 export class ShopUI {
   constructor(game) {
     this.game = game;
@@ -12,7 +12,7 @@ export class ShopUI {
         <div class="shop-head">
           <div>
             <div class="title">Магазин</div>
-            <div class="subtitle">Продавайте добычу и покупайте снаряжение</div>
+            <div class="subtitle">Продавайте товары со склада и покупайте снаряжение</div>
           </div>
           <div class="shop-money">💰 <span id="smoney">0</span> $</div>
         </div>
@@ -27,6 +27,11 @@ export class ShopUI {
     this.body = this.overlay.querySelector('#shopBody');
     this.overlay.querySelector('#closeShop').onclick = () => this.game.closeShop();
     this.overlay.querySelector('#resetSave').onclick = () => this.game.resetSave();
+    this.body.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-sell]');
+      if (b && !b.disabled) this.sellOne(b.dataset.sell);
+      if (e.target.closest('#sellAll')) this.sellAll();
+    });
   }
 
   open() { this.overlay.classList.remove('hidden'); this.render(); }
@@ -36,22 +41,20 @@ export class ShopUI {
     const e = this.econ;
     this.overlay.querySelector('#smoney').textContent = Math.floor(e.money);
 
-    // --- Продажа добычи ---
-    let html = '<div class="shop-section">Продажа добычи</div>';
-    const list = e.carcassList();
-    let totalVal = 0;
-    for (const c of list) totalVal += c.count * c.value;
-    const any = list.some((c) => c.count > 0);
-    if (!any) {
-      html += '<div class="subtitle">Тушек нет. Сначала сходите на охоту!</div>';
+    // --- Продажа товаров со склада ---
+    let html = '<div class="shop-section">Продажа со склада</div>';
+    const list = Object.keys(ITEMS).filter((k) => e.stock[k] > 0);
+    if (!list.length) {
+      html += '<div class="subtitle">На складе пусто. Охотьтесь, собирайте лес и готовьте на заводе.</div>';
     } else {
       html += '<div class="grid">';
-      for (const c of list) {
-        if (c.count === 0) continue;
-        html += `<div class="card"><div class="cname">${c.name}</div><div class="cdesc">${c.count} шт. × ${c.value}$</div><button class="btn sell-one" data-k="${c.key}" style="width:100%">Продать (+${c.count * c.value}$)</button></div>`;
+      for (const k of list) {
+        const it = ITEMS[k];
+        html += `<div class="card"><div class="cname">${it.name}</div><div class="cdesc">${e.stock[k]} шт. × ${it.price}$</div>`
+          + `<button class="btn sell-one" data-sell="${k}" style="width:100%">Продать (+${e.stock[k] * it.price}$)</button></div>`;
       }
       html += '</div>';
-      html += `<div class="flex" style="margin-top:12px"><button class="btn" id="sellAll">Продать всё (+${totalVal}$)</button></div>`;
+      html += `<div class="flex" style="margin-top:12px"><button class="btn" id="sellAll">Продать всё</button></div>`;
     }
 
     html += '<div class="shop-section">Оружие</div><div class="grid" id="wpnGrid"></div>';
@@ -110,15 +113,10 @@ export class ShopUI {
     else { btn.textContent = `Купить ${CAR.price}$`; btn.disabled = e.money < CAR.price; btn.onclick = () => this.buyCar(); }
     card.appendChild(btn);
     cg.appendChild(card);
-
-    const sb = this.body.querySelector('#sellAll');
-    if (sb) sb.onclick = () => this.sellAll();
-    this.body.querySelectorAll('.sell-one').forEach((b) => { b.onclick = () => this.sellOne(b.dataset.k); });
   }
 
   selectWeapon(k) {
-    this.econ.currentWeapon = k; this.econ.save();
-    this.game.weapon.setWeapon(k);
+    this.game.selectWeapon(k);
     this.game.hud.toast('Оружие: ' + WEAPONS[k].name);
     this.render();
   }
@@ -127,8 +125,7 @@ export class ShopUI {
     const w = WEAPONS[k];
     if (this.econ.spend(w.price)) {
       this.econ.ownedWeapons.push(k);
-      this.econ.currentWeapon = k; this.econ.save();
-      this.game.weapon.setWeapon(k);
+      this.game.selectWeapon(k);
       this.game.sound.buy();
       this.game.hud.toast('Куплено: ' + w.name);
       this.render();
@@ -153,12 +150,12 @@ export class ShopUI {
   }
 
   sellOne(k) {
-    const t = this.econ.sellCarcasses(k);
-    if (t > 0) { this.game.sound.sell(); this.game.hud.toast('Продано на ' + t + '$'); this.render(); }
+    const t = this.econ.sell(k, this.econ.stock[k]);
+    if (t > 0) { this.game.sound.sell(); this.game.hud.toast(`${ITEMS[k].name}: +${t}$`); this.render(); }
   }
 
   sellAll() {
-    const t = this.econ.sellAllCarcasses();
+    const t = this.econ.sellAll();
     if (t > 0) { this.game.sound.sell(); this.game.hud.toast('Продано на ' + t + '$'); this.render(); }
   }
 }
