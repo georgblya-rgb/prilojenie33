@@ -41,7 +41,8 @@ jobs:
       - name: Android SDK (платформа 37, build-tools)
         uses: android-actions/setup-android@v4.0.4
         with:
-          packages: "platforms;android-37,build-tools;37.0.0"
+          # пакеты разделяются пробелом (не запятой)
+          packages: "platforms;android-37 build-tools;37.0.0"
 
       - name: Установка зависимостей (без electron — для APK он не нужен)
         run: npm ci --omit=optional
