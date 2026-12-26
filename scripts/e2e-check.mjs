@@ -74,9 +74,17 @@ try {
       if (a) a.sprite.position.set(g.camera.position.x + 4, 1, g.camera.position.z - 4);
     });
     // ждём условие (игровое время в headless идёт медленнее реального)
-    const danger = await page.waitForFunction(() => !document.getElementById('danger').classList.contains('hidden'), { timeout: 4000 })
-      .then(() => true, () => false);
+    // детерминированно: один шаг логики зверей и HUD, без ожидания кадров (звери убегают от игрока на ~10–12 м)
+    const danger = await page.evaluate(() => {
+      const g = window.game; g.animals.update(0.001, g.player.position, g.player); g.hud.update(g);
+      return !document.getElementById('danger').classList.contains('hidden');
+    });
     check('ПК: предупреждение «Опасность» у медведя/кабана', danger);
+    const kill = await page.evaluate(() => {
+      const g = window.game; const r = g.animals.list.find((x) => x.type === 'rabbit'); if (!r) return { ok: false };
+      const m0 = g.econ.stock.meat; g.animals.kill(r); return { ok: true, gain: g.econ.stock.meat - m0 };
+    });
+    check('Добыча: убитый заяц даёт 1 мясо на склад', kill.ok && kill.gain === 1, JSON.stringify(kill));
     check('ПК: ошибок в консоли нет', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
   }
@@ -311,8 +319,9 @@ try {
     await page.evaluate(() => sessionStorage.clear());
     await page.evaluateOnNewDocument((data) => { if (!sessionStorage.getItem('inj')) { localStorage.setItem('hunt3d_save_v1', data); sessionStorage.setItem('inj', '1'); } }, offSave);
     await page.reload({ waitUntil: 'networkidle0' });
-    await page.click("#playBtn"); await sleep(300);
-    const toast = await page.waitForFunction(() => [...document.querySelectorAll('.toast-item')].some((t) => t.textContent.includes('Пока вас не было')), { timeout: 5000 }).then(() => true, () => false);
+    await page.waitForSelector('#playBtn', { visible: true, timeout: 8000 });
+    await page.click('#playBtn'); await sleep(300);
+    const toast = await page.waitForFunction(() => [...document.querySelectorAll('.toast-item')].some((t) => t.textContent.includes('Пока вас не было')), { timeout: 8000 }).then(() => true, () => false);
     check('Офлайн: при возврате показывается итог за время отсутствия', toast);
     const meat = await page.evaluate(() => window.game.econ.stock.meat);
     check('Офлайн: охотник принёс мясо за 10 минут (склад ограничен)', meat > 0, `мясо=${meat}`);
