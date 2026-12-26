@@ -222,11 +222,6 @@ export class Game {
       const f = this.forage.update(dt, this.player.position);
       for (const g of f.got) this.hud.toast(`+${g.amount} ${g.name.toLowerCase()}`);
       if (f.full && this.forage.warnCd <= 0) { this.hud.toast('Склад полон'); this.forage.warnCd = 3; }
-      // рабочие и завод: работают в игровом времени
-      this.workforce.update(dt);
-      const done = this.workshop.update(dt);
-      if (done) { this.hud.toast(`Готово: ${done.name} ×${done.count}`); this.sound.buy(); }
-      if (this.workshop.blocked && this.villageUI.overlay && !this.villageUI.overlay.classList.contains('hidden')) this.villageUI.render();
       this._hurtSound(dt);
       this.weapon.update(dt);
 
@@ -246,6 +241,14 @@ export class Game {
         this.hud.toast('Вы погибли — возрождение в лагере');
       }
       this.hud.update(this);
+    }
+
+    // рабочие и завод идут и в меню (деревня, магазин), но не на паузе
+    if (this.state === 'playing' || this.state === 'shop' || this.state === 'village') {
+      this.workforce.update(dt);
+      const done = this.workshop.update(dt);
+      if (done) { this.hud.toast(`Готово: ${done.name} ×${done.count}`); this.sound.buy(); }
+      if (this.workshop.blocked && this.villageUI.overlay && !this.villageUI.overlay.classList.contains('hidden')) this.villageUI.render();
     }
 
     this.touch?.setActive(this.state === 'playing');

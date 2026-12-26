@@ -286,6 +286,17 @@ try {
       return g.workforce.fullCooldown;
     });
     check('Склад полон: охотник предупреждает игрока', full > 0, `cooldown=${full}`);
+    // в меню деревни экономика тоже идёт (охотник приносит мясо, пока игрок смотрит)
+    await page.keyboard.press('KeyV');
+    await page.waitForFunction(() => window.game.state === 'village', { timeout: 5000 }).catch(() => {});
+    const inMenu = await page.evaluate(() => {
+      const g = window.game; g.econ.stock.meat = 0; g.workforce.unpaid = false; g.workforce.timers.hunter = 44.99; return g.state;
+    });
+    await sleep(800);
+    const menuMeat = await page.evaluate(() => window.game.econ.stock.meat);
+    check('Рабочие: охотник работает, когда открыта деревня', inMenu === 'village' && menuMeat >= 1, `state=${inMenu}, мясо=${menuMeat}`);
+    await page.keyboard.press('KeyV');
+    await page.waitForFunction(() => window.game.state === 'playing', { timeout: 5000 }).catch(() => {});
     check('Этап 3: без ошибок', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.evaluate(() => localStorage.clear());
     await page.close();
