@@ -279,3 +279,6 @@ body.touch .speedo { bottom: auto; top: 110px; }
 
 /* ===== Этап 1: деревня ===== */
 #tbVillage { right: 74px; top: max(14px, env(safe-area-inset-top)); width: 52px; height: 52px; background: rgba(139,212,80,0.45); }
+
+/* Узкие экраны телефона: карточки в одну колонку (после общих правил, чтобы перекрыть их) */
+@media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
