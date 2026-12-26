@@ -275,6 +275,13 @@ try {
       const g = window.game; g.econ.stock.sausage = 4; const m0 = g.econ.money; g.workforce.update(30); return g.econ.money - m0;
     });
     check('Продавец: раз в 30 сек продаёт готовые товары', sold === 4 * 75, `+${sold}$`);
+    const full = await page.evaluate(() => {
+      const g = window.game; g.workforce.unpaid = false; g.workforce.fullCooldown = 0; g.workforce.timers.hunter = 0;
+      g.econ.stock.meat = g.econ.capacity() - g.econ.used() + g.econ.stock.meat; // склад полон
+      g.econ.stock.meat = g.econ.capacity() - 0; g.workforce.update(45);
+      return g.workforce.fullCooldown;
+    });
+    check('Склад полон: охотник предупреждает игрока', full > 0, `cooldown=${full}`);
     check('Этап 3: без ошибок', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.evaluate(() => localStorage.clear());
     await page.close();
@@ -289,6 +296,7 @@ try {
     await page.evaluate(() => sessionStorage.clear());
     await page.evaluateOnNewDocument((data) => { if (!sessionStorage.getItem('inj')) { localStorage.setItem('hunt3d_save_v1', data); sessionStorage.setItem('inj', '1'); } }, offSave);
     await page.reload({ waitUntil: 'networkidle0' });
+    await page.click("#playBtn"); await sleep(300);
     const toast = await page.waitForFunction(() => [...document.querySelectorAll('.toast-item')].some((t) => t.textContent.includes('Пока вас не было')), { timeout: 5000 }).then(() => true, () => false);
     check('Офлайн: при возврате показывается итог за время отсутствия', toast);
     const meat = await page.evaluate(() => window.game.econ.stock.meat);

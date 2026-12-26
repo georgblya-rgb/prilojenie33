@@ -65,12 +65,12 @@ export class Hud {
   setLockHint(show) { this.lockhint.classList.toggle('hidden', !show); }
   toggleHelp() { this.helpbox.classList.toggle('hidden'); }
 
-  toast(msg) {
+  toast(msg, ms = 2500) {
     const t = document.createElement('div');
     t.className = 'toast-item';
     t.textContent = msg;
     this.el.toast.appendChild(t);
-    setTimeout(() => t.remove(), 2500);
+    setTimeout(() => t.remove(), ms);
   }
 
   // Записываем в DOM только при изменении — меньше работы браузера каждый кадр.

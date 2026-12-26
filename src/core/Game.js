@@ -81,12 +81,14 @@ export class Game {
     this.forage = new ForageManager(this.scene, this.econ, this.world);
     this.forage.spawnInitial();
     this.workforce = new Workforce(this.econ, this.workshop);
+    this.workforce.onEvent = (msg) => this.hud.toast(msg);
     // сколько времени игры не было: рабочие и завод работали без нас
     const away = (Date.now() - this.econ.savedAt) / 1000;
     if (away > 5 && this.econ.hiredCount() + (this.econ.job ? 1 : 0) > 0) {
       const off = simulateOffline(this.econ, this.workshop, this.workforce, away);
       const mins = Math.round(off.seconds / 60);
-      this.hud.toast(`Пока вас не было (${mins} мин): мяса ${off.meat >= 0 ? '+' : ''}${off.meat}, денег ${off.money >= 0 ? '+' : ''}${off.money}$${off.unpaid ? ', зарплату не заплатили' : ''}`);
+      // итог показываем при старте игры, а не во время загрузки меню
+      this.offlineReport = `Пока вас не было (${mins} мин): мяса ${off.meat >= 0 ? '+' : ''}${off.meat}, денег ${off.money >= 0 ? '+' : ''}${off.money}$${off.unpaid ? ', зарплату не заплатили' : ''}`;
     }
     // автосохранение раз в 10 секунд и при закрытии страницы — чтобы «офлайн» считался точно
     setInterval(() => this.econ.save(), 10000);
@@ -110,6 +112,7 @@ export class Game {
   // --- переходы между состояниями ---
   startGame() {
     this.menus.hideStart(); this.state = 'playing'; this.player.lock();
+    if (this.offlineReport) { this.hud.toast(this.offlineReport, 6000); this.offlineReport = null; }
     if (this.touchMode) document.documentElement.requestFullscreen?.().catch(() => {});
   }
   // пауза кнопкой на телефоне (на ПК пауза — это Esc через pointer lock)

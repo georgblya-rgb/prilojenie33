@@ -9,6 +9,8 @@ export class Workforce {
     this.timers = { hunter: 0, seller: 0 };
     this.unpaid = false;
     this.lastPaid = 0;   // сколько зарплаты выплачено за последний день (для подсказки)
+    this.onEvent = null; // (text) => void, подсказки игроку
+    this.fullCooldown = 0;
   }
 
   update(dt) {
@@ -18,6 +20,7 @@ export class Workforce {
       e.dayClock -= DAY_SECONDS;
       this._payWages();
     }
+    if (this.fullCooldown > 0) this.fullCooldown -= dt;
     if (this.unpaid || e.hiredCount() === 0) return;
 
     // охотник: каждые interval секунд приносит amount мяса на каждого охотника
@@ -26,7 +29,12 @@ export class Workforce {
       const d = WORKERS.hunter;
       while (this.timers.hunter >= d.interval) {
         this.timers.hunter -= d.interval;
-        e.add('meat', d.amount * e.workers.hunter);
+        const want = d.amount * e.workers.hunter;
+        const got = e.add('meat', want);
+        if (got < want && this.fullCooldown <= 0) {
+          this.fullCooldown = 60;
+          this.onEvent?.('Склад полон: охотники не могут сдать мясо. Продайте товар или улучшите склад');
+        }
       }
     } else {
       this.timers.hunter = 0;
