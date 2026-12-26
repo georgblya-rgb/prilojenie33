@@ -107,7 +107,7 @@ export const OFFLINE_MAX_SECONDS = 2 * 60 * 60; // при возврате уч�
 
 // hire — разовая цена найма; wage — зарплата за день; interval — секунд между действиями.
 export const WORKERS = {
-  hunter:  { name: 'Охотник',  hire: 350, wage: 60, interval: 40, amount: 2, desc: 'каждые 40 сек приносит 2 мяса на склад' },
+  hunter:  { name: 'Охотник',  hire: 350, wage: 60, interval: 45, amount: 1, desc: 'каждые 45 сек приносит 1 мясо на склад' },
   butcher: { name: 'Мясник',   hire: 500, wage: 90, desc: 'сам запускает выбранный рецепт на заводе, когда хватает ингредиентов' },
   seller:  { name: 'Продавец', hire: 400, wage: 70, interval: 30, desc: 'каждые 30 сек продаёт готовые товары по цене магазина' },
 };

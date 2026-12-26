@@ -243,11 +243,11 @@ try {
     check('Рабочие: найм охотника через меню деревни', hired);
     await page.keyboard.press('KeyV');
     await page.waitForFunction(() => window.game.state === 'playing', { timeout: 5000 }).catch(() => {});
-    // охотник приносит мясо (игровое время 40 с)
+    // охотник приносит мясо (игровое время 45 с)
     const r1 = await page.evaluate(() => {
-      const g = window.game; const m0 = g.econ.stock.meat; g.workforce.update(40); return g.econ.stock.meat - m0;
+      const g = window.game; const m0 = g.econ.stock.meat; g.workforce.update(45); return g.econ.stock.meat - m0;
     });
-    check('Охотник: каждые 40 сек приносит 2 мяса', r1 === 2, `+${r1}`);
+    check('Охотник: каждые 45 сек приносит 1 мясо', r1 === 1, `+${r1}`);
     // зарплата раз в день (300 с)
     const r2 = await page.evaluate(() => {
       const g = window.game; const m0 = g.econ.money; g.workforce.update(300); return g.econ.money - m0;
