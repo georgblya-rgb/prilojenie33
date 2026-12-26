@@ -49,9 +49,11 @@ try {
     await page.click('#playBtn');
     await sleep(500);
     check('ПК: состояние playing', await page.evaluate(() => window.game.state === 'playing'));
-    await page.keyboard.down('KeyW'); await sleep(600); await page.keyboard.up('KeyW');
+    // проверяем движение по смещению, а не по времени: частота кадров в headless-браузере низкая
+    const zs = await page.evaluate(() => window.game.camera.position.z);
+    await page.keyboard.down('KeyW'); await sleep(1500); await page.keyboard.up('KeyW');
     const z = await page.evaluate(() => window.game.camera.position.z);
-    check('ПК: WASD двигает игрока', z < 29.5, `z=${z.toFixed(2)}`);
+    check('ПК: WASD двигает игрока', zs - z > 0.3, `Δz=${(zs - z).toFixed(2)}`);
     await page.mouse.down(); await sleep(900); await page.mouse.up();
     const ammo = await page.evaluate(() => window.game.econ.ammo.rifle);
     check('ПК: стрельба расходует патроны', ammo < 30, `патроны=${ammo}`);
@@ -63,10 +65,11 @@ try {
     check('ПК: картинки в магазине загружаются', broken.length === 0, broken.join(', '));
     // опасный зверь рядом → предупреждение
     await page.evaluate(() => {
-      const g = window.game; const a = g.animals.list.find((x) => x.def.aggressive) || g.animals.list[0];
-      a.def.aggressive = true; a.sprite.position.set(g.camera.position.x + 4, 1, g.camera.position.z - 4);
+      // не меняем общую конфигурацию (def), только ставим реального агрессивного зверя рядом
+      const g = window.game; const a = g.animals.list.find((x) => x.def.aggressive);
+      if (a) a.sprite.position.set(g.camera.position.x + 4, 1, g.camera.position.z - 4);
     });
-    await sleep(300);
+    await sleep(500);
     check('ПК: предупреждение «Опасность» у медведя/кабана', await page.evaluate(() => !document.getElementById('danger').classList.contains('hidden')));
     check('ПК: ошибок в консоли нет', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
@@ -103,6 +106,35 @@ try {
     check('Телефон: кнопка «Огонь» стреляет', a1 < a0, `${a0} → ${a1}`);
     check('Телефон: без ошибок в консоли', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.screenshot({ path: path.join(os.tmpdir(), 'hunt3d-phone.png') }).catch(() => {});
+    await page.close();
+  }
+
+  // ---------- Машина: вождение и смерть за рулём ----------
+  {
+    const { page, errors } = await openPage(browser, null);
+    await page.click('#playBtn'); await sleep(300);
+    await page.evaluate(() => {
+      const g = window.game;
+      g.econ.hasCar = true;
+      g.car.parkNear({ x: 0, z: 0 });
+      g.car.group.position.set(0, 0, 0);
+      g.camera.position.set(0, 1.7, 3);
+    });
+    await page.keyboard.press('KeyF'); await sleep(200);
+    check('Машина: F сажает в машину', await page.evaluate(() => window.game.car.driving));
+    const z0 = await page.evaluate(() => window.game.car.group.position.z);
+    // headless-браузер медленный: dt ограничен, поэтому держим газ дольше (игровое время, не реальное)
+    await page.keyboard.down('KeyW'); await sleep(3000); await page.keyboard.up('KeyW');
+    const z1 = await page.evaluate(() => window.game.car.group.position.z);
+    const speed = await page.evaluate(() => window.game.car.speed);
+    check('Машина: газ разгоняет машину (WASD)', speed > 2 || z0 - z1 > 0.5, `скорость=${speed.toFixed(1)}, Δz=${(z1 - z0).toFixed(1)}`);
+    check('Машина: кадры не ломаются (нет ошибок)', errors.length === 0, errors.slice(0, 2).join(' | '));
+    await page.evaluate(() => { window.game.player.takeDamage(1000); });
+    await sleep(500);
+    const after = await page.evaluate(() => ({ driving: window.game.car.driving, hp: window.game.player.health }));
+    check('Машина: смерть за рулём — выход из машины и респавн', !after.driving && after.hp > 0, JSON.stringify(after));
+    check('Машина: без ошибок', errors.length === 0, errors.slice(0, 2).join(' | '));
+    await page.evaluate(() => localStorage.clear());
     await page.close();
   }
 

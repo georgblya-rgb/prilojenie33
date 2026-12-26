@@ -90,7 +90,7 @@ export class Car {
     const h = world.half - 3;
     this.group.position.x = clamp(this.group.position.x, -h, h);
     this.group.position.z = clamp(this.group.position.z, -h, h);
-    this.world.collideCircle(this.group.position, 1.4);
+    world.collideCircle(this.group.position, 1.4);
     this.group.rotation.y = this.heading;
 
     const cam = this.player.camera;

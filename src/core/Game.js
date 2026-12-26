@@ -190,6 +190,8 @@ export class Game {
 
       this.hud.vignette(performance.now() / 1000 - this.player.lastDamage < 0.35);
       if (this.player.health <= 0) {
+        // погиб за рулём: сначала выходим из машины, иначе она вернёт камеру на себя
+        if (this.car.driving) this.car.exit();
         this.player.health = PLAYER.maxHealth;
         this.player.camera.position.set(PLAYER.spawn.x, PLAYER.eye, PLAYER.spawn.z);
         this.hud.toast('Вы погибли — возрождение в лагере');
