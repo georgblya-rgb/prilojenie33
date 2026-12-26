@@ -1,0 +1,145 @@
+import * as THREE from 'three';
+import { PLAYER } from '../data/config.js';
+import { Input } from './Input.js';
+import { Economy } from './Economy.js';
+import { World } from './World.js';
+import { Player } from './Player.js';
+import { AnimalManager } from './AnimalManager.js';
+import { Weapon } from './Weapon.js';
+import { Car } from './Car.js';
+import { Hud } from '../ui/hud.js';
+import { ShopUI } from '../ui/shopUI.js';
+import { Menus } from '../ui/menus.js';
+
+const SAVE_KEY = 'hunt3d_save_v1';
+
+export class Game {
+  constructor() {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setSize(innerWidth, innerHeight);
+    document.getElementById('app').appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 1000);
+    this.clock = new THREE.Clock();
+
+    this.state = 'menu';
+    this.input = new Input();
+    this.econ = new Economy();
+    this.loader = new THREE.TextureLoader();
+    this.textures = {};
+
+    addEventListener('resize', () => this._resize());
+    document.addEventListener('pointerlockchange', () => this._onLockChange());
+    this.renderer.domElement.addEventListener('click', () => {
+      if (this.state === 'playing' && document.pointerLockElement !== this.renderer.domElement) this.player.lock();
+    });
+
+    this._init();
+  }
+
+  async _init() {
+    await this._loadTextures();
+    this.scene.add(this.camera);
+
+    this.world = new World(this.scene, this.textures);
+    this.player = new Player(this.camera, this.renderer.domElement, this.world);
+    this.hud = new Hud(this);
+    this.animals = new AnimalManager(this.scene, this.textures, this.world, this.econ, this.hud);
+    this.weapon = new Weapon(this.camera, this.scene, this.animals, this.econ, this.hud, this.textures);
+    this.car = new Car(this.scene, this.textures, this.econ, this.player);
+    this.shopUI = new ShopUI(this);
+    this.menus = new Menus(this);
+
+    this.animals.spawnInitial();
+    this._animate();
+  }
+
+  _loadTextures() {
+    const specs = {
+      deer: 'animals/deer.png', boar: 'animals/boar.png', rabbit: 'animals/rabbit.png', bear: 'animals/bear.png',
+      rifle: 'weapons/rifle.png', shotgun: 'weapons/shotgun.png', sniper: 'weapons/sniper.png',
+      car: 'env/car.png', tree: 'env/tree.png', cabin: 'env/cabin.png',
+    };
+    return Promise.all(Object.entries(specs).map(([k, v]) => new Promise((res, rej) => {
+      this.loader.load('assets/' + v, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res([k, t]); }, undefined, rej);
+    }))).then((arr) => { arr.forEach(([k, t]) => { this.textures[k] = t; }); });
+  }
+
+  // --- управление состояниями ---
+  startGame() { this.menus.hideStart(); this.state = 'playing'; this.player.lock(); }
+  resume() { this.menus.hidePause(); this.state = 'playing'; this.player.lock(); }
+  openShop() {
+    if (this.state !== 'playing') return;
+    this.state = 'shop';
+    this.player.unlock();
+    this.shopUI.open();
+  }
+  closeShop() { this.shopUI.close(); this.state = 'playing'; this.player.lock(); }
+  resetSave() { localStorage.removeItem(SAVE_KEY); location.reload(); }
+
+  _onLockChange() {
+    const locked = document.pointerLockElement === this.renderer.domElement;
+    if (!locked && this.state === 'playing') { this.state = 'paused'; this.menus.showPause(); }
+  }
+
+  _toggleCar() {
+    if (this.car.driving) {
+      this.car.exit();
+      this.player.controls.isLocked = true;
+      this.weapon.viewModel.visible = true;
+    } else if (this.econ.hasCar && this.player.position.distanceTo(this.car.group.position) < 5) {
+      this.car.enter();
+      this.player.controls.isLocked = false; // не крутить камеру мышью, но курсор скрыт
+      this.weapon.viewModel.visible = false;
+    }
+  }
+
+  _switchWeapon() {
+    const order = ['rifle', 'shotgun', 'sniper'];
+    for (let i = 0; i < 3; i++) {
+      if (this.input.wasPressed('Digit' + (i + 1))) {
+        const k = order[i];
+        if (this.econ.ownedWeapons.includes(k)) { this.econ.currentWeapon = k; this.econ.save(); this.weapon.setWeapon(k); }
+      }
+    }
+  }
+
+  _resize() {
+    this.camera.aspect = innerWidth / innerHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(innerWidth, innerHeight);
+  }
+
+  _animate() {
+    requestAnimationFrame(() => this._animate());
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+
+    if (this.state === 'shop') {
+      if (this.input.wasPressed('KeyB') || this.input.wasPressed('Tab')) this.closeShop();
+    } else if (this.state === 'playing') {
+      this._switchWeapon();
+      if (this.car.driving) this.car.update(dt, this.input, this.world);
+      else this.player.update(dt, this.input, this.world);
+      this.animals.update(dt, this.player.position, this.player, this);
+      this.weapon.update(dt);
+
+      if (this.input.fire && document.pointerLockElement === this.renderer.domElement && !this.car.driving) {
+        this.weapon.tryFire();
+      }
+      if (this.input.wasPressed('KeyB') || this.input.wasPressed('Tab')) this.openShop();
+      if (this.input.wasPressed('KeyF')) this._toggleCar();
+
+      if (this.player.health <= 0) {
+        this.player.health = PLAYER.maxHealth;
+        this.player.camera.position.set(PLAYER.spawn.x, PLAYER.eye, PLAYER.spawn.z);
+        this.hud.toast('Вы погибли — возрождение в лагере');
+      }
+      this.hud.update(this);
+    }
+
+    this.input.endFrame();
+    this.renderer.render(this.scene, this.camera);
+  }
+}

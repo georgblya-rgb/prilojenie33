@@ -1,0 +1,24 @@
+{
+  "name": "prilojenie33",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "main": "electron/main.js",
+  "description": "3D охота: ходить, стрелять в животных, продавать, покупать оружие и машину.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "electron": "electron electron/main.js"
+  },
+  "dependencies": {
+    "three": "^0.161.0"
+  },
+  "devDependencies": {
+    "pngjs": "^7.0.0",
+    "vite": "^5.2.0"
+  },
+  "optionalDependencies": {
+    "electron": "^29.1.0"
+  }
+}
